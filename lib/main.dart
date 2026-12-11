@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
+import 'services/auth_service.dart';
 import 'theme/app_theme.dart';
 import 'utils/validators.dart';
 import 'widgets/app_text_field.dart';
@@ -71,12 +72,28 @@ class _AuthGateState extends State<AuthGate> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
+  // TEMPORARY: screens must not call services directly; Step 5 adds
+  // AuthProvider and these buttons will go through it instead.
+  final AuthService _authService = AuthService();
+
   @override
   void dispose() {
     // Controllers hold resources, so always free them with the widget.
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  /// Runs one service call and reports success or the friendly failure.
+  Future<void> _run(Future<void> Function() action, String success) async {
+    // Grab the messenger before awaiting so we never use a stale context.
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      await action();
+      messenger.showSnackBar(SnackBar(content: Text(success)));
+    } on AuthFailure catch (failure) {
+      messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+    }
   }
 
   @override
@@ -87,7 +104,7 @@ class _AuthGateState extends State<AuthGate> {
         user == null ? 'Logged out' : 'Logged in as ${user.email}';
 
     // TEMPORARY: remove in Step 6.
-    // A preview page that exercises the validators and reusable widgets.
+    // A preview page that exercises the widgets and the auth service.
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -123,17 +140,46 @@ class _AuthGateState extends State<AuthGate> {
                     validator: Validators.password,
                   ),
                   const SizedBox(height: 24),
+                  // These buttons call AuthService directly only to prove the
+                  // service works. Step 5 routes them through AuthProvider.
                   PrimaryButton(
-                    label: 'Test validation',
-                    onPressed: () {
-                      _formKey.currentState!.validate();
-                    },
+                    label: 'Test register',
+                    onPressed: () => _run(
+                      () => _authService.register(
+                        name: 'Test User',
+                        email: _emailController.text,
+                        password: _passwordController.text,
+                      ),
+                      'Account created.',
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  const PrimaryButton(
-                    label: 'Loading state',
-                    onPressed: null,
-                    isLoading: true,
+                  const SizedBox(height: 12),
+                  PrimaryButton(
+                    label: 'Test login',
+                    onPressed: () => _run(
+                      () => _authService.login(
+                        email: _emailController.text,
+                        password: _passwordController.text,
+                      ),
+                      'Logged in.',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  PrimaryButton(
+                    label: 'Test logout',
+                    onPressed: () => _run(
+                      _authService.logout,
+                      'Logged out.',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  PrimaryButton(
+                    label: 'Test reset password',
+                    onPressed: () => _run(
+                      () =>
+                          _authService.sendPasswordReset(_emailController.text),
+                      'Password reset email sent.',
+                    ),
                   ),
                 ],
               ),
