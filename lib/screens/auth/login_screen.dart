@@ -6,6 +6,7 @@ import '../../theme/app_colors.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/primary_button.dart';
+import 'forgot_password_screen.dart';
 import 'register_screen.dart';
 
 /// Sign-in page. Talks only to AuthProvider, never to Firebase.
@@ -135,7 +136,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   validator: Validators.password,
                   onFieldSubmitted: (_) => _submit(),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ForgotPasswordScreen(),
+                        ),
+                      );
+                    },
+                    child: const Text('Forgot password?'),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 PrimaryButton(
                   label: 'Log in',
                   isLoading: isLoading,
