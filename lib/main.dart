@@ -7,7 +7,9 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'screens/auth/auth_gate.dart';
+import 'screens/onboarding/onboarding_screen.dart';
 import 'services/auth_service.dart';
+import 'services/onboarding_service.dart';
 import 'theme/app_theme.dart';
 
 /// App entry point.
@@ -21,12 +23,18 @@ Future<void> main() async {
     options: DefaultFirebaseOptions.currentPlatform,
   );
 
-  runApp(const HabitFlowApp());
+  // Read the intro flag once, before the first frame is drawn.
+  final bool onboardingSeen = await OnboardingService().hasSeenOnboarding();
+
+  runApp(HabitFlowApp(onboardingSeen: onboardingSeen));
 }
 
 /// Root widget: wires up app-wide state and the Material theme.
 class HabitFlowApp extends StatelessWidget {
-  const HabitFlowApp({super.key});
+  const HabitFlowApp({super.key, required this.onboardingSeen});
+
+  /// True when the first-launch intro was already completed on this device.
+  final bool onboardingSeen;
 
   @override
   Widget build(BuildContext context) {
@@ -57,9 +65,39 @@ class HabitFlowApp extends StatelessWidget {
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
         themeMode: ThemeMode.system,
-        // AuthGate shows Login or Home based on the auth state.
-        home: const AuthGate(),
+        // First launch shows the intro; afterwards AuthGate decides
+        // between Login and Home.
+        home: onboardingSeen ? const AuthGate() : const _OnboardingHost(),
       ),
     );
+  }
+}
+
+/// Shows onboarding on first launch, then hands over to AuthGate.
+class _OnboardingHost extends StatefulWidget {
+  const _OnboardingHost();
+
+  @override
+  State<_OnboardingHost> createState() => _OnboardingHostState();
+}
+
+class _OnboardingHostState extends State<_OnboardingHost> {
+  bool _finished = false;
+
+  Future<void> _finishOnboarding() async {
+    // Remember the choice, then continue even if storage failed.
+    await OnboardingService().markOnboardingSeen();
+    if (!mounted) {
+      return;
+    }
+    setState(() => _finished = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_finished) {
+      return const AuthGate();
+    }
+    return OnboardingScreen(onFinished: _finishOnboarding);
   }
 }
