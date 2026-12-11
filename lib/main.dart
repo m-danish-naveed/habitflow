@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
-import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
+import 'utils/validators.dart';
+import 'widgets/app_text_field.dart';
+import 'widgets/primary_button.dart';
 
 /// App entry point.
 Future<void> main() async {
@@ -56,8 +58,26 @@ class HabitFlowApp extends StatelessWidget {
 
 /// Decides what to show based on the Firebase auth state.
 /// This is a placeholder: it proves Provider + Firebase Auth are connected.
-class AuthGate extends StatelessWidget {
+class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  // Lets one button validate every field in the form at once.
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    // Controllers hold resources, so always free them with the widget.
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,71 +87,58 @@ class AuthGate extends StatelessWidget {
         user == null ? 'Logged out' : 'Logged in as ${user.email}';
 
     // TEMPORARY: remove in Step 6.
-    // A preview page so the new theme (colors, text, buttons, fields, chips)
-    // can be checked on a real phone before real screens exist.
+    // A preview page that exercises the validators and reusable widgets.
     return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                status,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: () {},
-                child: const Text('Primary button'),
-              ),
-              const SizedBox(height: 16),
-              const TextField(
-                decoration: InputDecoration(hintText: 'Email'),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final category in const [
-                    'Study',
-                    'Health',
-                    'Fitness',
-                    'Personal',
-                  ])
-                    _CategoryChip(label: category),
+                  Text(
+                    status,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 24),
+                  AppTextField(
+                    controller: _emailController,
+                    label: 'Email',
+                    prefixIcon: Icons.email_outlined,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    validator: Validators.email,
+                  ),
+                  const SizedBox(height: 16),
+                  AppTextField(
+                    controller: _passwordController,
+                    label: 'Password',
+                    prefixIcon: Icons.lock_outline,
+                    obscureText: true,
+                    textInputAction: TextInputAction.done,
+                    validator: Validators.password,
+                  ),
+                  const SizedBox(height: 24),
+                  PrimaryButton(
+                    label: 'Test validation',
+                    onPressed: () {
+                      _formKey.currentState!.validate();
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  const PrimaryButton(
+                    label: 'Loading state',
+                    onPressed: null,
+                    isLoading: true,
+                  ),
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Small colored pill used only by the temporary theme preview.
-class _CategoryChip extends StatelessWidget {
-  const _CategoryChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.categoryColor(label),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
         ),
       ),
     );
