@@ -1,17 +1,70 @@
-# habitflow
+# HabitFlow
 
-A new Flutter project.
+A cloud-based habit tracker built with Flutter and Firebase for a university Mobile Application Development project.
 
-## Getting Started
+## Team members
 
-This project is a starting point for a Flutter application.
+- M Danish Naveed (SP-23921)
+- M Abdullah Bandesha (SP-23898)
+- Atiq-ur-Rehman (SP-23895)
 
-A few resources to get you started if this is your first Flutter project:
+## Tech stack
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+- Flutter
+- Dart
+- Firebase Authentication
+- Cloud Firestore
+- Provider
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Project structure
+
+```
+lib/
+├── main.dart              # Entry point: Firebase init, providers, theme, first screen
+├── firebase_options.dart  # Generated Firebase config (safe to commit)
+├── models/                # Plain Dart classes with toMap / fromMap
+├── providers/             # ChangeNotifier state; screens listen here, services are called here
+├── screens/
+│   ├── auth/              # Login, register, forgot password, AuthGate
+│   ├── home/              # Home screen (placeholder dashboard for now)
+│   └── onboarding/        # First-launch intro pages
+├── services/              # The only layer that talks to Firebase and local storage
+├── theme/                 # App colors and Material 3 light/dark themes
+├── utils/                 # Pure helpers such as form validators
+└── widgets/               # Reusable UI pieces (text field, primary button)
+```
+
+## Features
+
+- [x] Email register / login / logout
+- [x] Password reset
+- [x] First-launch onboarding
+- [x] Light / dark Material 3 theme
+- [ ] Habits CRUD
+- [ ] Daily tracking and streaks
+- [ ] Weekly chart
+- [ ] Reminders
+- [ ] Settings
+- [ ] Circles and leaderboard
+- [ ] Group chat
+- [ ] Offline banner and biometric lock
+- [ ] Heatmap
+
+## Getting started
+
+1. Install Flutter and the Android tooling: <https://docs.flutter.dev/get-started/install>
+2. Clone the repo and open the `habitflow` folder.
+3. Run `flutter pub get`.
+4. Run `firebase login` only if you need to change the Firebase project and re-run `flutterfire configure`.
+5. Connect an Android phone with USB debugging enabled.
+6. Run `flutter run`.
+
+`lib/firebase_options.dart` and `android/app/google-services.json` are already in the repo, so teammates do **not** need to run `flutterfire configure` to run the app.
+
+## Git workflow
+
+- Each phase lives on its own branch named `phase-N-name` (for example `phase-1-auth`).
+- Never commit directly to `main`.
+- Commit messages use `type(scope): short description`, where type is one of `feat`, `fix`, `chore`, `refactor`, `test` or `docs`.
+- Merge each phase into `main` through a pull request.
+- Tag a finished phase with `git tag phase-N-done`.
