@@ -9,6 +9,7 @@ import 'providers/auth_provider.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'services/auth_service.dart';
+import 'services/habit_service.dart';
 import 'services/onboarding_service.dart';
 import 'theme/app_theme.dart';
 
@@ -42,6 +43,7 @@ class HabitFlowApp extends StatelessWidget {
       providers: [
         // AuthService comes first because the two providers below read it.
         Provider<AuthService>(create: (_) => AuthService()),
+        Provider<HabitService>(create: (_) => HabitService()),
 
         // UI-facing auth state (loading flag, error message, results).
         ChangeNotifierProvider<AuthProvider>(
