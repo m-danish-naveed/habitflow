@@ -2,7 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../home/home_screen.dart';
+import '../home/main_shell.dart';
 import 'login_screen.dart';
 
 /// Picks the screen that matches the current auth state.
@@ -21,7 +21,7 @@ class AuthGate extends StatelessWidget {
       duration: const Duration(milliseconds: 300),
       child: user == null
           ? const LoginScreen(key: ValueKey('login'))
-          : const HomeScreen(key: ValueKey('home')),
+          : const MainShell(key: ValueKey('home')),
     );
   }
 }
