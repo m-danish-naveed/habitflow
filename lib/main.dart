@@ -8,6 +8,7 @@ import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/completion_provider.dart';
 import 'providers/habit_provider.dart';
+import 'providers/profile_provider.dart';
 import 'providers/reminder_coordinator.dart';
 import 'providers/theme_provider.dart';
 import 'screens/auth/auth_gate.dart';
@@ -103,6 +104,15 @@ class HabitFlowApp extends StatelessWidget {
         StreamProvider<User?>(
           create: (context) => context.read<AuthService>().authStateChanges,
           initialData: null,
+        ),
+
+        // Follows the signed-in user and clears the profile on logout.
+        ChangeNotifierProxyProvider<User?, ProfileProvider>(
+          create: (context) => ProfileProvider(context.read<AuthService>()),
+          update: (context, user, previous) {
+            previous!.updateUser(user?.uid);
+            return previous;
+          },
         ),
 
         // Follows the signed-in user: loads that user's habits and clears

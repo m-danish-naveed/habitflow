@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../models/habit.dart';
 import '../../providers/completion_provider.dart';
 import '../../providers/habit_provider.dart';
+import '../../providers/profile_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/date_keys.dart';
 import '../../widgets/confirm_delete_dialog.dart';
@@ -97,14 +98,13 @@ class _TodayScreenState extends State<TodayScreen>
   Widget build(BuildContext context) {
     final HabitProvider habitProvider = context.watch<HabitProvider>();
     final CompletionProvider completion = context.watch<CompletionProvider>();
+    final ProfileProvider profileProvider = context.watch<ProfileProvider>();
     final User? user = context.watch<User?>();
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
-    final String displayName = user?.displayName?.trim() ?? '';
-    final String firstName = displayName.isEmpty
-        ? 'there'
-        : displayName.split(' ').first;
+    final String firstName = profileProvider.firstName(user);
+    final String greetingName = firstName.isEmpty ? 'there' : firstName;
 
     final List<Habit> scheduled = habitProvider.habits
         .where((habit) => habit.isScheduledOn(_today))
@@ -133,7 +133,7 @@ class _TodayScreenState extends State<TodayScreen>
           padding: const EdgeInsets.all(20),
           children: [
             Text(
-              '${_greeting(DateTime.now())}, $firstName',
+              '${_greeting(DateTime.now())}, $greetingName',
               style: textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
