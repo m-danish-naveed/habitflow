@@ -59,6 +59,11 @@ class FakeAuthService implements AuthService {
   Future<void> sendPasswordReset(String email) {
     return _maybeFail();
   }
+
+  @override
+  Future<void> updateDisplayName(String uid, String name) {
+    return _maybeFail();
+  }
 }
 
 /// Service whose login throws something that is not an AuthFailure.
