@@ -9,6 +9,7 @@ import 'providers/auth_provider.dart';
 import 'providers/completion_provider.dart';
 import 'providers/habit_provider.dart';
 import 'providers/reminder_coordinator.dart';
+import 'providers/theme_provider.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'services/auth_service.dart';
@@ -16,6 +17,7 @@ import 'services/completion_service.dart';
 import 'services/habit_service.dart';
 import 'services/notification_service.dart';
 import 'services/onboarding_service.dart';
+import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
 
 /// App entry point.
@@ -36,10 +38,17 @@ Future<void> main() async {
   final NotificationService notifications = NotificationService();
   await notifications.init();
 
+  // Load the saved theme before runApp so the very first frame is already
+  // drawn with the right theme (no light flash on a dark-mode phone).
+  final SettingsService settings = SettingsService();
+  final ThemeMode themeMode = await settings.loadThemeMode();
+
   runApp(
     HabitFlowApp(
       onboardingSeen: onboardingSeen,
       notifications: notifications,
+      settings: settings,
+      themeMode: themeMode,
     ),
   );
 }
@@ -50,6 +59,8 @@ class HabitFlowApp extends StatelessWidget {
     super.key,
     required this.onboardingSeen,
     required this.notifications,
+    required this.settings,
+    required this.themeMode,
   });
 
   /// True when the first-launch intro was already completed on this device.
@@ -57,6 +68,12 @@ class HabitFlowApp extends StatelessWidget {
 
   /// Shared notification service, created once in main().
   final NotificationService notifications;
+
+  /// Shared settings service, created once in main().
+  final SettingsService settings;
+
+  /// Theme choice loaded from storage before the first frame.
+  final ThemeMode themeMode;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +85,12 @@ class HabitFlowApp extends StatelessWidget {
         Provider<CompletionService>(create: (_) => CompletionService()),
         // Already initialised in main(), so share the same instance.
         Provider<NotificationService>.value(value: notifications),
+        Provider<SettingsService>.value(value: settings),
+
+        // The saved theme choice, loaded before the first frame.
+        ChangeNotifierProvider<ThemeProvider>(
+          create: (_) => ThemeProvider(settings, themeMode),
+        ),
 
         // UI-facing auth state (loading flag, error message, results).
         ChangeNotifierProvider<AuthProvider>(
@@ -122,18 +145,22 @@ class HabitFlowApp extends StatelessWidget {
           },
         ),
       ],
-      child: MaterialApp(
-        title: 'HabitFlow',
-        // Hide the red debug ribbon in development screenshots.
-        debugShowCheckedModeBanner: false,
-        // Light and dark themes from lib/theme, following the phone setting.
-        // themeMode: system until a user toggle arrives in Phase 6.
-        theme: AppTheme.light,
-        darkTheme: AppTheme.dark,
-        themeMode: ThemeMode.system,
-        // First launch shows the intro; afterwards AuthGate decides
-        // between Login and Home.
-        home: onboardingSeen ? const AuthGate() : const _OnboardingHost(),
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, child) {
+          return MaterialApp(
+            title: 'HabitFlow',
+            // Hide the red debug ribbon in development screenshots.
+            debugShowCheckedModeBanner: false,
+            // Light and dark themes from lib/theme; the mode comes from the
+            // user's saved choice (System, Light or Dark).
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: themeProvider.mode,
+            // First launch shows the intro; afterwards AuthGate decides
+            // between Login and Home.
+            home: onboardingSeen ? const AuthGate() : const _OnboardingHost(),
+          );
+        },
       ),
     );
   }
