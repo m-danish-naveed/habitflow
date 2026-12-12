@@ -21,12 +21,14 @@ class _ProfileScreenState extends State<ProfileScreen>
     with WidgetsBindingObserver {
   bool _notificationsEnabled = false;
   bool _permissionDenied = false;
+  int _pendingCount = 0;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _checkStatus();
+    _refreshPendingCount();
   }
 
   @override
@@ -40,7 +42,18 @@ class _ProfileScreenState extends State<ProfileScreen>
     // The user may change notification settings in the system and come back.
     if (state == AppLifecycleState.resumed) {
       _checkStatus();
+      _refreshPendingCount();
     }
+  }
+
+  Future<void> _refreshPendingCount() async {
+    final NotificationService notifications = context
+        .read<NotificationService>();
+    final int count = await notifications.pendingReminderCount();
+    if (!mounted) {
+      return;
+    }
+    setState(() => _pendingCount = count);
   }
 
   Future<void> _checkStatus() async {
@@ -210,6 +223,22 @@ class _ProfileScreenState extends State<ProfileScreen>
                               ? _scheduleTest
                               : null,
                           child: const Text('Send test in 1 minute'),
+                        ),
+                        const SizedBox(height: 12),
+                        // Helps verify the schedule; becomes a Phase 6 setting.
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Scheduled reminders: $_pendingCount',
+                                style: textTheme.bodyMedium,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _refreshPendingCount,
+                              child: const Text('Refresh'),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
                         Text(
