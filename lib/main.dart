@@ -8,6 +8,7 @@ import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/completion_provider.dart';
 import 'providers/habit_provider.dart';
+import 'providers/reminder_coordinator.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'services/auth_service.dart';
@@ -98,6 +99,25 @@ class HabitFlowApp extends StatelessWidget {
               CompletionProvider(context.read<CompletionService>()),
           update: (context, user, habitProvider, previous) {
             previous!.updateHabits(user?.uid, habitProvider.habits);
+            return previous;
+          },
+        ),
+
+        // Reminders are derived from the habit list, so add, edit, delete and
+        // logout are all handled in one place.
+        ProxyProvider2<User?, HabitProvider, ReminderCoordinator>(
+          // lazy: false is important: nothing reads this provider, so without
+          // it the coordinator would never be created and never run.
+          lazy: false,
+          create: (context) =>
+              ReminderCoordinator(context.read<NotificationService>()),
+          update: (context, user, habitProvider, previous) {
+            previous!.onChanged(
+              uid: user?.uid,
+              habits: habitProvider.habits,
+              ready: !habitProvider.isLoading &&
+                  habitProvider.errorMessage == null,
+            );
             return previous;
           },
         ),
