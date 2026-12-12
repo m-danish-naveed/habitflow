@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../widgets/coming_soon_tab.dart';
 import '../profile/profile_screen.dart';
+import '../progress/progress_screen.dart';
 import 'today_screen.dart';
 
 /// App shell: four tabs kept alive by an IndexedStack.
@@ -17,7 +18,7 @@ class _MainShellState extends State<MainShell> {
 
   static const List<Widget> _tabs = <Widget>[
     TodayScreen(),
-    ComingSoonTab(icon: Icons.bar_chart_rounded, title: 'Progress'),
+    ProgressScreen(),
     ComingSoonTab(icon: Icons.groups_rounded, title: 'Circle'),
     ProfileScreen(),
   ];
