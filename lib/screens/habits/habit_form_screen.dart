@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/habit.dart';
 import '../../providers/habit_provider.dart';
+import '../../providers/reminder_coordinator.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/reminder_time.dart';
 import '../../widgets/app_text_field.dart';
@@ -109,6 +110,26 @@ class _HabitFormScreenState extends State<HabitFormScreen> {
       _reminderEnabled = true;
       _reminderTime = picked;
     });
+
+    // A reminder is useless without permission, so ask right away.
+    final ReminderCoordinator coordinator = context
+        .read<ReminderCoordinator>();
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool granted = await coordinator.ensurePermission();
+    if (!mounted) {
+      return;
+    }
+    if (!granted) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Notifications are off, so this reminder will not appear until '
+            'you turn them on in your phone settings. '
+            'Your reminder is still saved.',
+          ),
+        ),
+      );
+    }
   }
 
   /// Lets the user change an already enabled reminder.
@@ -279,14 +300,6 @@ class _HabitFormScreenState extends State<HabitFormScreen> {
                       onChanged: _toggleReminder,
                     ),
                     onTap: _reminderEnabled ? _pickReminderTime : null,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                // TEMPORARY: removed in Phase 5 when notifications ship.
-                Text(
-                  'Reminder notifications are switched on in a later update.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colors.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 24),

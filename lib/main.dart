@@ -8,11 +8,13 @@ import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/completion_provider.dart';
 import 'providers/habit_provider.dart';
+import 'providers/reminder_coordinator.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'services/auth_service.dart';
 import 'services/completion_service.dart';
 import 'services/habit_service.dart';
+import 'services/notification_service.dart';
 import 'services/onboarding_service.dart';
 import 'theme/app_theme.dart';
 
@@ -30,15 +32,31 @@ Future<void> main() async {
   // Read the intro flag once, before the first frame is drawn.
   final bool onboardingSeen = await OnboardingService().hasSeenOnboarding();
 
-  runApp(HabitFlowApp(onboardingSeen: onboardingSeen));
+  // Prepare notifications before the first frame so the channel exists.
+  final NotificationService notifications = NotificationService();
+  await notifications.init();
+
+  runApp(
+    HabitFlowApp(
+      onboardingSeen: onboardingSeen,
+      notifications: notifications,
+    ),
+  );
 }
 
 /// Root widget: wires up app-wide state and the Material theme.
 class HabitFlowApp extends StatelessWidget {
-  const HabitFlowApp({super.key, required this.onboardingSeen});
+  const HabitFlowApp({
+    super.key,
+    required this.onboardingSeen,
+    required this.notifications,
+  });
 
   /// True when the first-launch intro was already completed on this device.
   final bool onboardingSeen;
+
+  /// Shared notification service, created once in main().
+  final NotificationService notifications;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +66,8 @@ class HabitFlowApp extends StatelessWidget {
         Provider<AuthService>(create: (_) => AuthService()),
         Provider<HabitService>(create: (_) => HabitService()),
         Provider<CompletionService>(create: (_) => CompletionService()),
+        // Already initialised in main(), so share the same instance.
+        Provider<NotificationService>.value(value: notifications),
 
         // UI-facing auth state (loading flag, error message, results).
         ChangeNotifierProvider<AuthProvider>(
@@ -79,6 +99,25 @@ class HabitFlowApp extends StatelessWidget {
               CompletionProvider(context.read<CompletionService>()),
           update: (context, user, habitProvider, previous) {
             previous!.updateHabits(user?.uid, habitProvider.habits);
+            return previous;
+          },
+        ),
+
+        // Reminders are derived from the habit list, so add, edit, delete and
+        // logout are all handled in one place.
+        ProxyProvider2<User?, HabitProvider, ReminderCoordinator>(
+          // lazy: false is important: nothing reads this provider, so without
+          // it the coordinator would never be created and never run.
+          lazy: false,
+          create: (context) =>
+              ReminderCoordinator(context.read<NotificationService>()),
+          update: (context, user, habitProvider, previous) {
+            previous!.onChanged(
+              uid: user?.uid,
+              habits: habitProvider.habits,
+              ready: !habitProvider.isLoading &&
+                  habitProvider.errorMessage == null,
+            );
             return previous;
           },
         ),
