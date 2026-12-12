@@ -110,32 +110,39 @@ class HabitCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 6),
-                Row(
-                  children: List<Widget>.generate(7, (index) {
-                    final int day = index + 1;
-                    final bool scheduled = habit.scheduledDays.contains(day);
+                // scaleDown keeps all seven circles visible on narrow cards
+                // instead of overflowing by a couple of pixels.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List<Widget>.generate(7, (index) {
+                      final int day = index + 1;
+                      final bool scheduled = habit.scheduledDays.contains(day);
 
-                    return Container(
-                      width: 22,
-                      height: 22,
-                      margin: EdgeInsets.only(right: index == 6 ? 0 : 4),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: scheduled
-                            ? categoryColor
-                            : Colors.grey.withValues(alpha: 0.25),
-                      ),
-                      child: Center(
-                        child: Text(
-                          _dayInitials[index],
-                          style: textTheme.labelSmall?.copyWith(
-                            fontSize: 10,
-                            color: scheduled ? Colors.white : Colors.grey,
+                      return Container(
+                        width: 22,
+                        height: 22,
+                        margin: EdgeInsets.only(right: index == 6 ? 0 : 4),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: scheduled
+                              ? categoryColor
+                              : Colors.grey.withValues(alpha: 0.25),
+                        ),
+                        child: Center(
+                          child: Text(
+                            _dayInitials[index],
+                            style: textTheme.labelSmall?.copyWith(
+                              fontSize: 10,
+                              color: scheduled ? Colors.white : Colors.grey,
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    }),
+                  ),
                 ),
               ],
             ),
