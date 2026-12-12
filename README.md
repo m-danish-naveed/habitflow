@@ -42,7 +42,7 @@ lib/
 - [x] Light / dark Material 3 theme
 - [x] Habits CRUD
 - [x] Validated Firestore security rules
-- [ ] Daily tracking and streaks
+- [x] Daily tracking and streaks
 - [ ] Weekly chart
 - [ ] Reminders
 - [ ] Settings
@@ -70,6 +70,13 @@ users/{uid}/habits/{habitId}
 ```
 
 `firestore.rules` in this repo is the source of truth for these rules. After every change, paste it into Firebase Console → Firestore Database → Rules and publish.
+
+## Streak rules
+
+- Only scheduled days count towards a streak; unscheduled days are skipped.
+- Today never breaks a streak until the day is over.
+- Completions live at `users/{uid}/habits/{habitId}/completions/{yyyy-MM-dd}`.
+- Only the last 90 days of completions are loaded, so streaks longer than 90 days display as about 90.
 
 ## Getting started
 
