@@ -39,7 +39,8 @@ lib/
 - [x] Email register / login / logout
 - [x] Password reset
 - [x] First-launch onboarding
-- [x] Light / dark Material 3 theme
+- [x] Dark / light theme toggle
+- [x] Profile editing
 - [x] Habits CRUD
 - [x] Validated Firestore security rules
 - [x] Daily tracking and streaks
@@ -93,6 +94,11 @@ users/{uid}/habits/{habitId}
 - Notification ids are stable across app runs.
 - Scheduling is inexact, so a reminder can arrive a few minutes late.
 - Known limitations: a reminder still fires if the habit was already ticked, and some phone brands need autostart plus unrestricted battery for HabitFlow.
+
+## Settings
+
+- The theme choice (System, Light, Dark) is stored on the phone with shared_preferences and loaded before the first frame.
+- The display name is edited in Firestore (`users/{uid}`) and shown live through a stream.
 
 ## Getting started
 
