@@ -17,9 +17,9 @@ void main() {
     int notifications = 0;
     provider.addListener(() => notifications += 1);
 
-    await provider.setMode(ThemeMode.dark);
+    await provider.setMode(ThemeMode.light);
 
-    expect(provider.mode, ThemeMode.dark);
+    expect(provider.mode, ThemeMode.light);
     expect(notifications, 1);
   });
 
@@ -43,8 +43,8 @@ void main() {
       ThemeMode.system,
     );
 
-    await provider.setMode(ThemeMode.dark);
+    await provider.setMode(ThemeMode.light);
 
-    expect(await SettingsService().loadThemeMode(), ThemeMode.dark);
+    expect(await SettingsService().loadThemeMode(), ThemeMode.light);
   });
 }

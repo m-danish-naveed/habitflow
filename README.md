@@ -39,7 +39,7 @@ lib/
 - [x] Email register / login / logout
 - [x] Password reset
 - [x] First-launch onboarding
-- [x] Dark / light theme toggle
+- [x] Light theme toggle with system following
 - [x] Profile editing
 - [x] Habits CRUD
 - [x] Validated Firestore security rules
@@ -97,7 +97,7 @@ users/{uid}/habits/{habitId}
 
 ## Settings
 
-- The theme choice (System, Light, Dark) is stored on the phone with shared_preferences and loaded before the first frame.
+- The theme choice (System, Light) is stored on the phone with shared_preferences and loaded before the first frame.
 - The display name is edited in Firestore (`users/{uid}`) and shown live through a stream.
 
 ## Getting started

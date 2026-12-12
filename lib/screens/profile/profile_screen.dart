@@ -5,12 +5,14 @@ import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../providers/profile_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../../theme/app_colors.dart';
-import '../../widgets/appearance_card.dart';
 import '../../widgets/edit_name_sheet.dart';
-import '../../widgets/reminders_card.dart';
+import 'about_screen.dart';
+import 'appearance_screen.dart';
+import 'notifications_screen.dart';
 
-/// Profile tab: account, appearance, reminders and about.
+/// Profile tab: account card, settings rows and log out.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -18,12 +20,16 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final User? user = context.watch<User?>();
     final ProfileProvider profileProvider = context.watch<ProfileProvider>();
+    final ThemeProvider themeProvider = context.watch<ThemeProvider>();
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     final String name = profileProvider.displayName(user).trim();
     final String displayName = name.isEmpty ? 'HabitFlow user' : name;
     final String initial = displayName[0].toUpperCase();
+    final String themeLabel = themeProvider.mode == ThemeMode.light
+        ? 'Light'
+        : 'System';
 
     return Scaffold(
       body: SafeArea(
@@ -84,35 +90,54 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            const AppearanceCard(),
-            const SizedBox(height: 16),
-            const RemindersCard(),
-            const SizedBox(height: 16),
             Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'HabitFlow',
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Built with Flutter and Firebase for a Mobile '
-                      'Application Development project.',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: subtitleColor,
-                      ),
-                    ),
-                  ],
-                ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.brightness_6_rounded),
+                    title: const Text('Appearance'),
+                    subtitle: Text(themeLabel),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AppearanceScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.notifications_rounded),
+                    title: const Text('Notifications'),
+                    subtitle: const Text('Reminders and permissions'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const NotificationsScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.info_outline_rounded),
+                    title: const Text('About'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AboutScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
             OutlinedButton.icon(
               onPressed: () => context.read<AuthProvider>().logout(),
               icon: const Icon(Icons.logout_rounded),
