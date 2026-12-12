@@ -40,7 +40,8 @@ lib/
 - [x] Password reset
 - [x] First-launch onboarding
 - [x] Light / dark Material 3 theme
-- [ ] Habits CRUD
+- [x] Habits CRUD
+- [x] Validated Firestore security rules
 - [ ] Daily tracking and streaks
 - [ ] Weekly chart
 - [ ] Reminders
@@ -49,6 +50,26 @@ lib/
 - [ ] Group chat
 - [ ] Offline banner and biometric lock
 - [ ] Heatmap
+
+## Firestore data model
+
+```
+users/{uid}
+  displayName  string (2-50 characters)
+  email        string
+  createdAt    server timestamp
+
+users/{uid}/habits/{habitId}
+  title          string (1-50 characters)
+  category       'Study' | 'Health' | 'Fitness' | 'Personal'
+  description    string (0-200 characters)
+  scheduledDays  list of numbers 1-7 (1 = Monday, 7 = Sunday)
+  reminderTime   string 'HH:mm' or null
+  isActive       boolean
+  createdAt      server timestamp
+```
+
+`firestore.rules` in this repo is the source of truth for these rules. After every change, paste it into Firebase Console → Firestore Database → Rules and publish.
 
 ## Getting started
 
