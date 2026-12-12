@@ -3,6 +3,8 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../utils/reminder_plan.dart';
+
 /// Wraps the local-notifications plugin so the rest of the app stays simple.
 class NotificationService {
   NotificationService({FlutterLocalNotificationsPlugin? plugin})
@@ -108,5 +110,87 @@ class NotificationService {
       title: 'HabitFlow test',
       body: 'Scheduled notifications are working.',
     );
+  }
+
+  /// Makes the phone's scheduled reminders match [plan].
+  /// Every entry is rescheduled (not just new ones) so a timezone change is
+  /// corrected the next time the app starts. Scheduling an id that already
+  /// exists simply replaces it.
+  Future<void> syncReminders(List<PlannedReminder> plan) async {
+    final Set<int> wantedIds = plan.map((reminder) => reminder.id).toSet();
+
+    try {
+      final List<PendingNotificationRequest> pending = await _plugin
+          .pendingNotificationRequests();
+      for (final PendingNotificationRequest request in pending) {
+        // Only our reminder ids are ours to cancel; tests use ids 1 and 2.
+        if (request.id >= ReminderPlan.firstHabitId &&
+            !wantedIds.contains(request.id)) {
+          await _plugin.cancel(id: request.id);
+        }
+      }
+    } catch (_) {
+      // A failed cleanup must not stop the new schedule below.
+    }
+
+    final tz.TZDateTime now = tz.TZDateTime.now(tz.local);
+
+    for (final PlannedReminder reminder in plan) {
+      try {
+        final DateTime next = ReminderPlan.nextOccurrence(
+          weekday: reminder.weekday,
+          hour: reminder.hour,
+          minute: reminder.minute,
+          now: now,
+        );
+
+        await _plugin.zonedSchedule(
+          id: reminder.id,
+          scheduledDate: tz.TZDateTime(
+            tz.local,
+            next.year,
+            next.month,
+            next.day,
+            next.hour,
+            next.minute,
+          ),
+          notificationDetails: _details(),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          title: reminder.title,
+          body: reminder.body,
+          matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+        );
+      } catch (_) {
+        // One bad entry must never stop the rest or crash the app.
+      }
+    }
+  }
+
+  /// Cancels every scheduled habit reminder, leaving the test ids alone.
+  Future<void> cancelAllReminders() async {
+    try {
+      final List<PendingNotificationRequest> pending = await _plugin
+          .pendingNotificationRequests();
+      for (final PendingNotificationRequest request in pending) {
+        if (request.id >= ReminderPlan.firstHabitId) {
+          await _plugin.cancel(id: request.id);
+        }
+      }
+    } catch (_) {
+      // Nothing to do: the app keeps working without reminders.
+    }
+  }
+
+  /// How many habit reminders are currently scheduled on the phone.
+  Future<int> pendingReminderCount() async {
+    try {
+      final List<PendingNotificationRequest> pending = await _plugin
+          .pendingNotificationRequests();
+      return pending
+          .where((request) => request.id >= ReminderPlan.firstHabitId)
+          .length;
+    } catch (_) {
+      return 0;
+    }
   }
 }
