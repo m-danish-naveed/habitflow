@@ -6,10 +6,12 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/completion_provider.dart';
 import 'providers/habit_provider.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'services/auth_service.dart';
+import 'services/completion_service.dart';
 import 'services/habit_service.dart';
 import 'services/onboarding_service.dart';
 import 'theme/app_theme.dart';
@@ -45,6 +47,7 @@ class HabitFlowApp extends StatelessWidget {
         // AuthService comes first because the two providers below read it.
         Provider<AuthService>(create: (_) => AuthService()),
         Provider<HabitService>(create: (_) => HabitService()),
+        Provider<CompletionService>(create: (_) => CompletionService()),
 
         // UI-facing auth state (loading flag, error message, results).
         ChangeNotifierProvider<AuthProvider>(
@@ -65,6 +68,17 @@ class HabitFlowApp extends StatelessWidget {
           create: (context) => HabitProvider(context.read<HabitService>()),
           update: (context, user, previous) {
             previous!.updateUser(user?.uid);
+            return previous;
+          },
+        ),
+
+        // Follows both the signed-in user and the habit list, so it
+        // subscribes to new habits and drops deleted ones.
+        ChangeNotifierProxyProvider2<User?, HabitProvider, CompletionProvider>(
+          create: (context) =>
+              CompletionProvider(context.read<CompletionService>()),
+          update: (context, user, habitProvider, previous) {
+            previous!.updateHabits(user?.uid, habitProvider.habits);
             return previous;
           },
         ),
