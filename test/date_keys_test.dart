@@ -42,4 +42,44 @@ void main() {
       expect(DateKeys.addDays(DateTime(2026, 3, 1), -1), DateTime(2026, 2, 28));
     });
   });
+
+  group('DateKeys.startOfWeek', () {
+    test('a Saturday returns the Monday before it', () {
+      expect(
+        DateKeys.startOfWeek(DateTime(2026, 12, 12)),
+        DateTime(2026, 12, 7),
+      );
+    });
+
+    test('a Monday returns itself', () {
+      expect(
+        DateKeys.startOfWeek(DateTime(2026, 12, 7)),
+        DateTime(2026, 12, 7),
+      );
+    });
+
+    test('a Sunday returns the Monday of that same week', () {
+      expect(
+        DateKeys.startOfWeek(DateTime(2026, 12, 13)),
+        DateTime(2026, 12, 7),
+      );
+    });
+
+    test('crosses the year boundary', () {
+      expect(
+        DateKeys.startOfWeek(DateTime(2027, 1, 1)),
+        DateTime(2026, 12, 28),
+      );
+    });
+
+    test('the result has no time part', () {
+      final DateTime start = DateKeys.startOfWeek(
+        DateTime(2026, 12, 12, 21, 45),
+      );
+
+      expect(start.hour, 0);
+      expect(start.minute, 0);
+      expect(start.second, 0);
+    });
+  });
 }
