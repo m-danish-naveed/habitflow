@@ -84,34 +84,6 @@ class _RemindersCardState extends State<RemindersCard>
     });
   }
 
-  Future<void> _sendNow() async {
-    final NotificationService notifications = context
-        .read<NotificationService>();
-    await notifications.showNow(
-      title: 'HabitFlow test',
-      body: 'Notifications are working.',
-    );
-  }
-
-  Future<void> _scheduleTest() async {
-    final NotificationService notifications = context
-        .read<NotificationService>();
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-
-    await notifications.scheduleTestIn(const Duration(minutes: 1));
-    if (!mounted) {
-      return;
-    }
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Scheduled. You can lock your phone now. '
-          'It can arrive a few minutes late.',
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final TextTheme textTheme = Theme.of(context).textTheme;
@@ -166,16 +138,6 @@ class _RemindersCardState extends State<RemindersCard>
               ],
             ],
             const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: _notificationsEnabled ? _sendNow : null,
-              child: const Text('Send test notification now'),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: _notificationsEnabled ? _scheduleTest : null,
-              child: const Text('Send test in 1 minute'),
-            ),
-            const SizedBox(height: 12),
             // Helps verify the schedule; becomes a Phase 6 setting.
             Row(
               children: [

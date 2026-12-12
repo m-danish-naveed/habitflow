@@ -7,15 +7,12 @@ class SettingsService {
 
   /// Public so it can be tested without touching storage.
   static ThemeMode parseThemeMode(String? value) {
-    switch (value) {
-      case 'light':
-        return ThemeMode.light;
-      case 'dark':
-        return ThemeMode.dark;
-      default:
-        // null, 'system' and anything unknown all mean "follow the phone".
-        return ThemeMode.system;
+    if (value == 'light') {
+      return ThemeMode.light;
     }
+    // 'system', a legacy 'dark' value (that option was removed) and anything
+    // unknown all mean "follow the phone".
+    return ThemeMode.system;
   }
 
   Future<ThemeMode> loadThemeMode() async {

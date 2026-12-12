@@ -9,13 +9,13 @@ void main() {
   });
 
   group('SettingsService.parseThemeMode', () {
-    test('reads the three known values', () {
+    test('reads light and system', () {
       expect(SettingsService.parseThemeMode('light'), ThemeMode.light);
-      expect(SettingsService.parseThemeMode('dark'), ThemeMode.dark);
       expect(SettingsService.parseThemeMode('system'), ThemeMode.system);
     });
 
-    test('falls back to system for null and junk', () {
+    test('falls back to system for the removed dark option and junk', () {
+      expect(SettingsService.parseThemeMode('dark'), ThemeMode.system);
       expect(SettingsService.parseThemeMode(null), ThemeMode.system);
       expect(SettingsService.parseThemeMode('banana'), ThemeMode.system);
     });
@@ -28,14 +28,22 @@ void main() {
 
     test('a saved mode is loaded again', () async {
       final SettingsService service = SettingsService();
-      await service.saveThemeMode(ThemeMode.dark);
+      await service.saveThemeMode(ThemeMode.light);
 
-      expect(await SettingsService().loadThemeMode(), ThemeMode.dark);
+      expect(await SettingsService().loadThemeMode(), ThemeMode.light);
     });
 
     test('an invalid stored value loads as system', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{
         'theme_mode': 'banana',
+      });
+
+      expect(await SettingsService().loadThemeMode(), ThemeMode.system);
+    });
+
+    test('a legacy dark value loads as system', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'theme_mode': 'dark',
       });
 
       expect(await SettingsService().loadThemeMode(), ThemeMode.system);
