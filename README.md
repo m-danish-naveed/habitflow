@@ -43,7 +43,7 @@ lib/
 - [x] Habits CRUD
 - [x] Validated Firestore security rules
 - [x] Daily tracking and streaks
-- [ ] Weekly chart
+- [x] Weekly chart
 - [ ] Reminders
 - [ ] Settings
 - [ ] Circles and leaderboard
@@ -77,6 +77,13 @@ users/{uid}/habits/{habitId}
 - Today never breaks a streak until the day is over.
 - Completions live at `users/{uid}/habits/{habitId}/completions/{yyyy-MM-dd}`.
 - Only the last 90 days of completions are loaded, so streaks longer than 90 days display as about 90.
+
+## Progress rules
+
+- A habit counts for a day when it is active, scheduled that day, and the day is on or after the habit's creation date.
+- Future days are excluded from totals.
+- The current week counts today so far.
+- The chart adds no Firestore reads: it reuses the live completion listeners from Phase 3.
 
 ## Getting started
 
