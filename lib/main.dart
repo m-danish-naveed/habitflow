@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/habit_provider.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'services/auth_service.dart';
@@ -56,6 +57,16 @@ class HabitFlowApp extends StatelessWidget {
         StreamProvider<User?>(
           create: (context) => context.read<AuthService>().authStateChanges,
           initialData: null,
+        ),
+
+        // Follows the signed-in user: loads that user's habits and clears
+        // them again on logout.
+        ChangeNotifierProxyProvider<User?, HabitProvider>(
+          create: (context) => HabitProvider(context.read<HabitService>()),
+          update: (context, user, previous) {
+            previous!.updateUser(user?.uid);
+            return previous;
+          },
         ),
       ],
       child: MaterialApp(
