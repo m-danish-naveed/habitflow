@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../models/habit.dart';
 import '../../providers/habit_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/confirm_delete_dialog.dart';
 import '../../widgets/habit_card.dart';
 import '../habits/habit_form_screen.dart';
 
@@ -24,12 +26,23 @@ class TodayScreen extends StatelessWidget {
     return 'Good evening';
   }
 
+  /// Swipe confirmation. Always returns false: the Firestore stream removes
+  /// the card. Returning true while the list updates could trigger the
+  /// "A dismissed Dismissible widget is still part of the tree" error, and
+  /// letting the stream remove it keeps a single source of truth.
+  Future<bool> _confirmDismiss(BuildContext context, Habit habit) async {
+    await confirmAndDeleteHabit(context, habit);
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final HabitProvider habitProvider = context.watch<HabitProvider>();
     final User? user = context.watch<User?>();
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    final Color errorColor = Theme.of(context).colorScheme.error;
+    final Color onErrorColor = Theme.of(context).colorScheme.onError;
     final DateTime now = DateTime.now();
 
     final String displayName = user?.displayName?.trim() ?? '';
@@ -84,7 +97,12 @@ class TodayScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            ..._buildContent(context, habitProvider),
+            ..._buildContent(
+              context,
+              habitProvider,
+              errorColor,
+              onErrorColor,
+            ),
           ],
         ),
       ),
@@ -95,6 +113,8 @@ class TodayScreen extends StatelessWidget {
   List<Widget> _buildContent(
     BuildContext context,
     HabitProvider habitProvider,
+    Color errorColor,
+    Color onErrorColor,
   ) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
@@ -169,7 +189,30 @@ class TodayScreen extends StatelessWidget {
     return habitProvider.habits.map<Widget>((habit) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: HabitCard(habit: habit),
+        child: Dismissible(
+          key: ValueKey<String>(habit.id),
+          direction: DismissDirection.endToStart,
+          confirmDismiss: (_) => _confirmDismiss(context, habit),
+          background: Container(
+            decoration: BoxDecoration(
+              color: errorColor,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 20),
+            child: Icon(Icons.delete_rounded, color: onErrorColor),
+          ),
+          child: HabitCard(
+            habit: habit,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => HabitFormScreen(habit: habit),
+                ),
+              );
+            },
+          ),
+        ),
       );
     }).toList();
   }
