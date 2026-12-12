@@ -36,6 +36,16 @@ service cloud.firestore {
           && data.isActive is bool;
     }
 
+    // Completion document. The document ID is the date, e.g. 2026-12-12.
+    function validCompletion(data, completionId) {
+      return data.keys().hasOnly(['completionDate', 'isCompleted', 'createdAt'])
+          && data.keys().hasAll(['completionDate', 'isCompleted', 'createdAt'])
+          && completionId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && data.completionDate == completionId
+          && data.isCompleted == true
+          && data.createdAt == request.time;
+    }
+
     // ---------- Paths ----------
     match /users/{userId} {
       allow read: if isOwner(userId);
@@ -57,8 +67,12 @@ service cloud.firestore {
 
         match /completions/{completionId} {
           allow read, delete: if isOwner(userId);
-          // Basic ownership only for now. Field validation is added in Phase 3.
-          allow create, update: if isOwner(userId);
+          // create and update both allowed: the document ID is the date, so
+          // ticking the same day twice just rewrites the same document.
+          // exists() makes sure the parent habit is real (no orphan completions).
+          allow create, update: if isOwner(userId)
+                                && validCompletion(request.resource.data, completionId)
+                                && exists(/databases/$(database)/documents/users/$(userId)/habits/$(habitId));
         }
       }
     }
