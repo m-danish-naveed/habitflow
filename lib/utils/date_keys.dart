@@ -41,4 +41,12 @@ class DateKeys {
   static DateTime addDays(DateTime d, int days) {
     return DateTime(d.year, d.month, d.day + days);
   }
+
+  /// Monday of [d]'s week, as a date-only value.
+  /// Monday-first weeks match DateTime.weekday numbering (1 = Monday), and
+  /// DateTime(...) arithmetic is used instead of Duration so the result stays
+  /// correct across daylight saving changes.
+  static DateTime startOfWeek(DateTime d) {
+    return DateTime(d.year, d.month, d.day - (d.weekday - 1));
+  }
 }
