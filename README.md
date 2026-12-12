@@ -44,7 +44,7 @@ lib/
 - [x] Validated Firestore security rules
 - [x] Daily tracking and streaks
 - [x] Weekly chart
-- [ ] Reminders
+- [x] Reminders
 - [ ] Settings
 - [ ] Circles and leaderboard
 - [ ] Group chat
@@ -84,6 +84,15 @@ users/{uid}/habits/{habitId}
 - Future days are excluded from totals.
 - The current week counts today so far.
 - The chart adds no Firestore reads: it reuses the live completion listeners from Phase 3.
+
+## Reminders
+
+- Reminders are local notifications scheduled on the phone; no server is involved.
+- Each scheduled weekday gets one weekly repeating notification.
+- The schedule is derived from the habit list, so adding, editing or deleting a habit (and logging out) keeps it in sync.
+- Notification ids are stable across app runs.
+- Scheduling is inexact, so a reminder can arrive a few minutes late.
+- Known limitations: a reminder still fires if the habit was already ticked, and some phone brands need autostart plus unrestricted battery for HabitFlow.
 
 ## Getting started
 
