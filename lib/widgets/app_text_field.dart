@@ -15,6 +15,7 @@ class AppTextField extends StatefulWidget {
     this.obscureText = false,
     this.onFieldSubmitted,
     this.enabled = true,
+    this.maxLines = 1,
   });
 
   final TextEditingController controller;
@@ -27,6 +28,7 @@ class AppTextField extends StatefulWidget {
   final bool obscureText;
   final ValueChanged<String>? onFieldSubmitted;
   final bool enabled;
+  final int maxLines;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -55,6 +57,7 @@ class _AppTextFieldState extends State<AppTextField> {
       obscureText: _obscured,
       onFieldSubmitted: widget.onFieldSubmitted,
       enabled: widget.enabled,
+      maxLines: widget.maxLines,
       // Label and hint only; the theme supplies the rest of the decoration.
       decoration: InputDecoration(
         labelText: widget.label,

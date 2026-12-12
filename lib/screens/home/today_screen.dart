@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
-import '../../models/habit.dart';
 import '../../providers/habit_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/habit_card.dart';
+import '../habits/habit_form_screen.dart';
 
 /// Today tab: greeting, summary and the habit list.
 /// Phase 3 changes the list to today's scheduled habits with a tick button.
@@ -22,35 +22,6 @@ class TodayScreen extends StatelessWidget {
       return 'Good afternoon';
     }
     return 'Good evening';
-  }
-
-  /// TEMPORARY: replaced by the habit form in the next step.
-  Future<void> _addSampleHabit(BuildContext context) async {
-    final HabitProvider habitProvider = context.read<HabitProvider>();
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-
-    final Habit sample = Habit(
-      id: '', // placeholder: the service creates the id
-      title: 'Sample habit ${DateTime.now().second}',
-      category: 'Study',
-      description: '',
-      scheduledDays: const <int>[1, 2, 3, 4, 5],
-      reminderTime: null,
-      isActive: true,
-      createdAt: DateTime.now(), // placeholder: the service writes the real one
-    );
-
-    final bool ok = await habitProvider.addHabit(sample);
-    if (!ok) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            habitProvider.actionError ??
-                'Something went wrong. Please try again.',
-          ),
-        ),
-      );
-    }
   }
 
   @override
@@ -75,7 +46,13 @@ class TodayScreen extends StatelessWidget {
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _addSampleHabit(context),
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const HabitFormScreen(),
+            ),
+          );
+        },
         icon: const Icon(Icons.add),
         label: const Text('Add habit'),
       ),
