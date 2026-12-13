@@ -8,6 +8,7 @@ import '../../providers/profile_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/edit_name_sheet.dart';
+import '../../widgets/online_guard.dart';
 import 'about_screen.dart';
 import 'appearance_screen.dart';
 import 'notifications_screen.dart';
@@ -83,7 +84,12 @@ class ProfileScreen extends StatelessWidget {
                     IconButton(
                       tooltip: 'Edit name',
                       icon: const Icon(Icons.edit_rounded),
-                      onPressed: () => showEditNameSheet(context),
+                      onPressed: () {
+                        if (!requireOnline(context, 'change your name')) {
+                          return;
+                        }
+                        showEditNameSheet(context);
+                      },
                     ),
                   ],
                 ),

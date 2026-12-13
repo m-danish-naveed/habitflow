@@ -74,7 +74,10 @@ class HabitService {
 
       final QuerySnapshot<Map<String, dynamic>> completions = await habitDoc
           .collection('completions')
-          .get();
+          // Deleting must see ALL completions on the server; a possibly
+          // incomplete local cache could leave orphan records. Offline this
+          // fails fast with the existing "Can't reach the server" message.
+          .get(const GetOptions(source: Source.server));
 
       for (int start = 0; start < completions.docs.length; start += 400) {
         final int end = start + 400 <= completions.docs.length
