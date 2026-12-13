@@ -3,14 +3,18 @@ import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/app_lock_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/lock_timeout.dart';
 import '../../widgets/edit_name_sheet.dart';
+import '../../widgets/online_guard.dart';
 import 'about_screen.dart';
 import 'appearance_screen.dart';
 import 'notifications_screen.dart';
+import 'security_screen.dart';
 
 /// Profile tab: account card, settings rows and log out.
 class ProfileScreen extends StatelessWidget {
@@ -21,6 +25,7 @@ class ProfileScreen extends StatelessWidget {
     final User? user = context.watch<User?>();
     final ProfileProvider profileProvider = context.watch<ProfileProvider>();
     final ThemeProvider themeProvider = context.watch<ThemeProvider>();
+    final AppLockProvider appLock = context.watch<AppLockProvider>();
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
@@ -83,7 +88,12 @@ class ProfileScreen extends StatelessWidget {
                     IconButton(
                       tooltip: 'Edit name',
                       icon: const Icon(Icons.edit_rounded),
-                      onPressed: () => showEditNameSheet(context),
+                      onPressed: () {
+                        if (!requireOnline(context, 'change your name')) {
+                          return;
+                        }
+                        showEditNameSheet(context);
+                      },
                     ),
                   ],
                 ),
@@ -94,6 +104,24 @@ class ProfileScreen extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
+                  ListTile(
+                    leading: const Icon(Icons.lock_rounded),
+                    title: const Text('Security'),
+                    subtitle: Text(
+                      appLock.enabled
+                          ? 'App lock on \u00b7 ${appLock.timeout.label}'
+                          : 'App lock off',
+                    ),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SecurityScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1),
                   ListTile(
                     leading: const Icon(Icons.brightness_6_rounded),
                     title: const Text('Appearance'),

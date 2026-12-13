@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/habit.dart';
 import '../../providers/habit_provider.dart';
+import '../../providers/connectivity_provider.dart';
 import '../../providers/reminder_coordinator.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/reminder_time.dart';
@@ -157,6 +158,7 @@ class _HabitFormScreenState extends State<HabitFormScreen> {
     final HabitProvider habitProvider = context.read<HabitProvider>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final bool isEditing = widget.isEditing;
+    final bool offline = context.read<ConnectivityProvider>().isOffline;
 
     final String title = _titleController.text.trim();
     final String description = _descriptionController.text.trim();
@@ -211,7 +213,15 @@ class _HabitFormScreenState extends State<HabitFormScreen> {
 
     Navigator.of(context).pop();
     messenger.showSnackBar(
-      SnackBar(content: Text(isEditing ? 'Habit updated' : 'Habit added')),
+      SnackBar(
+        content: Text(
+          offline
+              ? 'Saved on this phone. It will sync when you are back online.'
+              : isEditing
+              ? 'Habit updated'
+              : 'Habit added',
+        ),
+      ),
     );
   }
 

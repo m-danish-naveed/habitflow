@@ -12,11 +12,17 @@ class FakeHabitService implements HabitService {
 
   bool shouldFail = false;
 
+  /// When set, writes wait for it before finishing.
+  Completer<void>? writeGate;
+
   @override
   Stream<List<Habit>> habitsStream(String uid) => controller.stream;
 
   @override
   Future<String> addHabit(String uid, Habit habit) async {
+    if (writeGate != null) {
+      await writeGate!.future;
+    }
     if (shouldFail) {
       throw const HabitFailure('fail');
     }
@@ -25,6 +31,9 @@ class FakeHabitService implements HabitService {
 
   @override
   Future<void> updateHabit(String uid, Habit habit) async {
+    if (writeGate != null) {
+      await writeGate!.future;
+    }
     if (shouldFail) {
       throw const HabitFailure('fail');
     }
@@ -32,6 +41,9 @@ class FakeHabitService implements HabitService {
 
   @override
   Future<void> deleteHabit(String uid, String habitId) async {
+    if (writeGate != null) {
+      await writeGate!.future;
+    }
     if (shouldFail) {
       throw const HabitFailure('fail');
     }
@@ -127,6 +139,85 @@ void main() {
 
     test('with no user it returns false', () async {
       expect(await provider.addHabit(sampleHabit()), isFalse);
+    });
+  });
+
+  group('HabitProvider offline save grace', () {
+    HabitProvider quickProvider() {
+      final HabitProvider quick = HabitProvider(
+        fake,
+        saveGrace: const Duration(milliseconds: 50),
+      );
+      addTearDown(quick.dispose);
+      return quick;
+    }
+
+    test('addHabit returns true after the grace period', () async {
+      final HabitProvider quick = quickProvider();
+      quick.updateUser('uid-1');
+      fake.writeGate = Completer<void>();
+
+      final Future<bool> future = quick.addHabit(sampleHabit());
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+
+      expect(await future, isTrue);
+      expect(quick.isSaving, isFalse);
+
+      fake.writeGate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+
+    test('updateHabit returns true after the grace period', () async {
+      final HabitProvider quick = quickProvider();
+      quick.updateUser('uid-1');
+      fake.writeGate = Completer<void>();
+
+      final Future<bool> future = quick.updateHabit(sampleHabit());
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+
+      expect(await future, isTrue);
+      expect(quick.isSaving, isFalse);
+
+      fake.writeGate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+
+    test('an immediate failure still fails', () async {
+      final HabitProvider quick = quickProvider();
+      quick.updateUser('uid-1');
+      fake.shouldFail = true;
+
+      final bool ok = await quick.addHabit(sampleHabit());
+
+      expect(ok, isFalse);
+      expect(quick.actionError, 'fail');
+    });
+
+    test('a late error after the grace period does not crash', () async {
+      final HabitProvider quick = quickProvider();
+      quick.updateUser('uid-1');
+      fake.writeGate = Completer<void>();
+
+      final Future<bool> future = quick.addHabit(sampleHabit());
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+      expect(await future, isTrue);
+
+      fake.writeGate!.completeError(StateError('late'));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    });
+
+    test('deleteHabit is not queueable', () async {
+      final HabitProvider quick = quickProvider();
+      quick.updateUser('uid-1');
+      fake.writeGate = Completer<void>();
+
+      final Future<bool> future = quick.deleteHabit('habit-1');
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+      expect(quick.isSaving, isTrue);
+
+      fake.writeGate!.complete();
+      expect(await future, isTrue);
+      expect(quick.isSaving, isFalse);
     });
   });
 }
