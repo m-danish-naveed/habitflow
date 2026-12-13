@@ -100,10 +100,25 @@ class HabitCard extends StatelessWidget {
                         color: flameColor,
                       ),
                       const SizedBox(width: 2),
-                      Text(
-                        '$currentStreak',
-                        style: textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                      AnimatedSwitcher(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 300),
+                        transitionBuilder: (child, animation) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: ScaleTransition(
+                              scale: animation,
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: Text(
+                          '$currentStreak',
+                          key: ValueKey<int>(currentStreak),
+                          style: textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ],

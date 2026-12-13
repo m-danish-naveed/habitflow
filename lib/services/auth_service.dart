@@ -75,6 +75,37 @@ class AuthService {
     }
   }
 
+  /// Updates the display name in Firestore first (the UI's source of truth),
+  /// then in the Firebase Auth profile as a best effort.
+  Future<void> updateDisplayName(String uid, String name) async {
+    final String trimmedName = name.trim();
+
+    try {
+      // update(), not set(): email and createdAt must stay untouched, because
+      // the security rule checks that createdAt never changes.
+      await _firestore.collection('users').doc(uid).update(<String, dynamic>{
+        'displayName': trimmedName,
+      });
+    } on FirebaseException catch (error) {
+      if (error.code == 'unavailable' ||
+          error.code == 'deadline-exceeded') {
+        throw const AuthFailure(
+          'No internet connection. Check your network and try again.',
+        );
+      }
+      throw const AuthFailure(
+        'Could not update your name. Please try again.',
+      );
+    }
+
+    try {
+      // Best effort only: the app reads the name from Firestore.
+      await _auth.currentUser?.updateDisplayName(trimmedName);
+    } catch (_) {
+      // Ignored on purpose so a failed Auth update cannot undo the change.
+    }
+  }
+
   /// Signs in an existing user.
   Future<void> login({
     required String email,
