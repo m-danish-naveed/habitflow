@@ -166,7 +166,7 @@ class _TodayScreenState extends State<TodayScreen>
         .length;
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
         onPressed: () {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -174,8 +174,8 @@ class _TodayScreenState extends State<TodayScreen>
             ),
           );
         },
-        icon: const Icon(Icons.add),
-        label: const Text('Add habit'),
+        tooltip: 'Add habit',
+        child: const Icon(Icons.add_rounded),
       ),
       body: Stack(
         children: [
