@@ -1,3 +1,5 @@
+// ignore_for_file: prefer_initializing_formals
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -8,12 +10,16 @@ import '../services/habit_service.dart';
 /// Habit state for the UI plus the add/update/delete actions.
 /// Screens watch this class; it is the only habit thing they talk to.
 class HabitProvider extends ChangeNotifier {
-  HabitProvider(this._habitService);
+  HabitProvider(
+    this._habitService, {
+    Duration saveGrace = const Duration(seconds: 3),
+  }) : _saveGrace = saveGrace;
 
   static const String _loadErrorMessage =
       "Couldn't load your habits. Check your connection and try again.";
 
   final HabitService _habitService;
+  final Duration _saveGrace;
 
   StreamSubscription<List<Habit>>? _subscription;
   String? _uid;
@@ -101,14 +107,20 @@ class HabitProvider extends ChangeNotifier {
 
   /// Creates a habit. Returns true on success.
   Future<bool> addHabit(Habit habit) {
-    return _run((uid) async {
-      await _habitService.addHabit(uid, habit);
-    });
+    return _run(
+      (uid) async {
+        await _habitService.addHabit(uid, habit);
+      },
+      queueable: true,
+    );
   }
 
   /// Updates a habit. Returns true on success.
   Future<bool> updateHabit(Habit habit) {
-    return _run((uid) => _habitService.updateHabit(uid, habit));
+    return _run(
+      (uid) => _habitService.updateHabit(uid, habit),
+      queueable: true,
+    );
   }
 
   /// Deletes a habit and its completions. Returns true on success.
@@ -118,7 +130,10 @@ class HabitProvider extends ChangeNotifier {
 
   /// One shared path for the write actions.
   /// Returns a bool so a screen can close a form or show a message based on it.
-  Future<bool> _run(Future<void> Function(String uid) action) async {
+  Future<bool> _run(
+    Future<void> Function(String uid) action, {
+    bool queueable = false,
+  }) async {
     final String? uid = _uid;
 
     // No user, or another write already running: ignore the tap.
@@ -131,7 +146,15 @@ class HabitProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await action(uid);
+      if (queueable) {
+        // Firestore applies a write to its local cache at once and syncs it
+        // later, so after this grace period the data is saved on the phone.
+        // Errors inside the grace period (e.g. permission-denied) still reach
+        // the user; a later error is ignored by the timeout.
+        await action(uid).timeout(_saveGrace, onTimeout: () {});
+      } else {
+        await action(uid);
+      }
       return true;
     } on HabitFailure catch (failure) {
       _actionError = failure.message;

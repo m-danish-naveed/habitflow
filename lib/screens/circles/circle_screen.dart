@@ -8,6 +8,7 @@ import '../../providers/circle_stats_coordinator.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/circle_sheets.dart';
 import '../../widgets/fade_slide_in.dart';
+import '../../widgets/online_guard.dart';
 import '../../widgets/primary_button.dart';
 import 'circle_detail_screen.dart';
 
@@ -133,11 +134,21 @@ class _CircleScreenState extends State<CircleScreen>
         const SizedBox(height: 24),
         PrimaryButton(
           label: 'Create a circle',
-          onPressed: () => showCreateCircleSheet(context),
+          onPressed: () {
+            if (!requireOnline(context, 'create a circle')) {
+              return;
+            }
+            showCreateCircleSheet(context);
+          },
         ),
         const SizedBox(height: 12),
         OutlinedButton(
-          onPressed: () => showJoinCircleSheet(context),
+          onPressed: () {
+            if (!requireOnline(context, 'join a circle')) {
+              return;
+            }
+            showJoinCircleSheet(context);
+          },
           child: const Text('Join with a code'),
         ),
       ];
@@ -148,7 +159,12 @@ class _CircleScreenState extends State<CircleScreen>
         children: [
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () => showJoinCircleSheet(context),
+              onPressed: () {
+                if (!requireOnline(context, 'join a circle')) {
+                  return;
+                }
+                showJoinCircleSheet(context);
+              },
               icon: const Icon(Icons.group_add_rounded, size: 18),
               label: const Text(
                 'Join circle',
@@ -160,7 +176,12 @@ class _CircleScreenState extends State<CircleScreen>
           const SizedBox(width: 8),
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () => showCreateCircleSheet(context),
+              onPressed: () {
+                if (!requireOnline(context, 'create a circle')) {
+                  return;
+                }
+                showCreateCircleSheet(context);
+              },
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text(
                 'New circle',
