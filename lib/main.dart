@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
+import 'providers/app_lock_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/chat_provider.dart';
 import 'providers/circle_provider.dart';
@@ -17,6 +18,7 @@ import 'providers/reminder_coordinator.dart';
 import 'providers/theme_provider.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
+import 'services/app_lock_service.dart';
 import 'services/auth_service.dart';
 import 'services/chat_read_service.dart';
 import 'services/chat_service.dart';
@@ -28,6 +30,7 @@ import 'services/notification_service.dart';
 import 'services/onboarding_service.dart';
 import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
+import 'utils/lock_timeout.dart';
 
 /// App entry point.
 Future<void> main() async {
@@ -52,12 +55,26 @@ Future<void> main() async {
   final SettingsService settings = SettingsService();
   final ThemeMode themeMode = await settings.loadThemeMode();
 
+  // The current sign-in state is known before the first frame, so a lock
+  // screen can appear immediately and the login screen no longer flashes for
+  // a signed-in user.
+  final User? firstUser = await FirebaseAuth.instance.authStateChanges().first
+      .timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => FirebaseAuth.instance.currentUser,
+      );
+  final bool lockEnabled = await settings.loadAppLockEnabled();
+  final LockTimeout lockTimeout = await settings.loadLockTimeout();
+
   runApp(
     HabitFlowApp(
       onboardingSeen: onboardingSeen,
       notifications: notifications,
       settings: settings,
       themeMode: themeMode,
+      initialUser: firstUser,
+      lockEnabled: lockEnabled,
+      lockTimeout: lockTimeout,
     ),
   );
 }
@@ -70,6 +87,9 @@ class HabitFlowApp extends StatelessWidget {
     required this.notifications,
     required this.settings,
     required this.themeMode,
+    required this.initialUser,
+    required this.lockEnabled,
+    required this.lockTimeout,
   });
 
   /// True when the first-launch intro was already completed on this device.
@@ -83,6 +103,15 @@ class HabitFlowApp extends StatelessWidget {
 
   /// Theme choice loaded from storage before the first frame.
   final ThemeMode themeMode;
+
+  /// Sign-in state known before the first frame, used to start locked.
+  final User? initialUser;
+
+  /// App lock choice loaded before the first frame.
+  final bool lockEnabled;
+
+  /// App lock timeout loaded before the first frame.
+  final LockTimeout lockTimeout;
 
   @override
   Widget build(BuildContext context) {
@@ -113,6 +142,17 @@ class HabitFlowApp extends StatelessWidget {
           )..start(),
         ),
 
+        // App lock state and the fingerprint / face / PIN prompt.
+        ChangeNotifierProvider<AppLockProvider>(
+          create: (_) => AppLockProvider(
+            AppLockService(),
+            settings,
+            enabled: lockEnabled,
+            timeout: lockTimeout,
+            startLocked: lockEnabled && initialUser != null,
+          ),
+        ),
+
         // UI-facing auth state (loading flag, error message, results).
         ChangeNotifierProvider<AuthProvider>(
           create: (context) => AuthProvider(context.read<AuthService>()),
@@ -120,10 +160,11 @@ class HabitFlowApp extends StatelessWidget {
 
         // Exposes the current login state to the whole widget tree.
         // Firebase emits a new User on sign-in and null on sign-out.
-        // initialData: null means "logged out" until Firebase answers.
+        // initialData is known before the first frame, so a signed-in user
+        // never flashes the login screen and the lock can start immediately.
         StreamProvider<User?>(
           create: (context) => context.read<AuthService>().authStateChanges,
-          initialData: null,
+          initialData: initialUser,
         ),
 
         // Follows the signed-in user and clears the profile on logout.
