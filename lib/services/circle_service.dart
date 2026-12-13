@@ -143,6 +143,9 @@ class CircleService {
       if (circle.isMember(uid)) {
         throw const CircleFailure('You are already in this circle.');
       }
+      if (circle.isBanned(uid)) {
+        throw const CircleFailure("You can't join this circle.");
+      }
       if (circle.memberIds.length >= Circle.maxMembers) {
         throw const CircleFailure('This circle is full.');
       }
@@ -186,6 +189,38 @@ class CircleService {
         'memberIds': FieldValue.arrayRemove(<String>[uid]),
       });
       batch.delete(_members(circle.id).doc(uid));
+      await batch.commit();
+    } on FirebaseException catch (error) {
+      throw CircleFailure(HabitService.messageForCode(error.code));
+    }
+  }
+
+  /// Owner-only: removes another member and blocks them from rejoining.
+  Future<void> removeMember({
+    required String ownerUid,
+    required Circle circle,
+    required String memberUid,
+  }) async {
+    if (!circle.isOwner(ownerUid)) {
+      throw const CircleFailure('Only the owner can remove members.');
+    }
+    if (memberUid == ownerUid) {
+      throw const CircleFailure('The owner cannot be removed.');
+    }
+    if (!circle.memberIds.contains(memberUid)) {
+      throw const CircleFailure('That person is no longer in the circle.');
+    }
+
+    try {
+      // One batch: leaving the member list, being added to bannedIds and
+      // deleting their leaderboard row must all happen together. Without the
+      // ban they could simply rejoin with the same code.
+      final WriteBatch batch = _firestore.batch();
+      batch.update(_circles.doc(circle.id), <String, dynamic>{
+        'memberIds': FieldValue.arrayRemove(<String>[memberUid]),
+        'bannedIds': FieldValue.arrayUnion(<String>[memberUid]),
+      });
+      batch.delete(_members(circle.id).doc(memberUid));
       await batch.commit();
     } on FirebaseException catch (error) {
       throw CircleFailure(HabitService.messageForCode(error.code));
