@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rounded brand tile with the HabitFlow mark, shown on the splash. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M24.26,0 H83.74 A24.26,24.26 0 0 1 108,24.26 V83.74 A24.26,24.26 0 0 1 83.74,108 H24.26 A24.26,24.26 0 0 1 0,83.74 V24.26 A24.26,24.26 0 0 1 24.26,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108">
+                <item android:offset="0" android:color="#FF8F7DFF" />
+                <item android:offset="0.45" android:color="#FF6C5CE7" />
+                <item android:offset="1" android:color="#FF4834D4" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M78.78,44.98 A26.37,26.37 0 1 1 63.02,29.22"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6.33"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M40.82,76.84 A26.37,26.37 0 0 1 27.73,56.30"
+        android:strokeColor="#FF00B894"
+        android:strokeWidth="6.33"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M40.6,56.42 L50.1,66.97 L73.83,37.97"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="8.23"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
