@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/circle.dart';
+import '../../models/circle_member.dart';
 import '../../providers/circle_provider.dart';
 import '../../providers/circle_stats_coordinator.dart';
 import '../../theme/app_colors.dart';
@@ -274,6 +275,16 @@ class _CircleScreenState extends State<CircleScreen>
     );
     children.add(const SizedBox(height: 24));
 
+    if (selected.isOwner(user?.uid ?? '')) {
+      children.add(
+        FadeSlideIn(
+          index: section++,
+          child: _manageMembersCard(context, provider, selected, user),
+        ),
+      );
+      children.add(const SizedBox(height: 24));
+    }
+
     children.add(
       FadeSlideIn(
         index: section++,
@@ -363,6 +374,117 @@ class _CircleScreenState extends State<CircleScreen>
             ),
           ),
       ],
+    );
+  }
+
+  Widget _manageMembersCard(
+    BuildContext context,
+    CircleProvider provider,
+    Circle circle,
+    User? user,
+  ) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    final ColorScheme colors = Theme.of(context).colorScheme;
+
+    final List<CircleMember> others = provider.members
+        .where((member) => member.uid != circle.ownerId)
+        .toList();
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Manage members',
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (others.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'No other members yet.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: subtitleColor,
+                  ),
+                ),
+              )
+            else
+              for (final CircleMember member in others)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    backgroundColor: AppColors.primary,
+                    child: Text(
+                      member.displayName.isEmpty
+                          ? '?'
+                          : member.displayName[0].toUpperCase(),
+                      style: textTheme.labelLarge?.copyWith(
+                        color: colors.onPrimary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  title: Text(
+                    member.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: IconButton(
+                    tooltip: 'Remove from circle',
+                    icon: const Icon(Icons.person_remove_rounded),
+                    onPressed: () =>
+                        _confirmRemoveMember(context, provider, member),
+                  ),
+                ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmRemoveMember(
+    BuildContext context,
+    CircleProvider provider,
+    CircleMember member,
+  ) async {
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+
+    final bool confirmed = await confirmAction(
+      context,
+      title: 'Remove ${member.displayName}?',
+      message: 'They will leave the circle and will not be able to rejoin '
+          'with the code.',
+      confirmLabel: 'Remove',
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+
+    final bool ok = await provider.removeMember(member.uid);
+    if (!mounted) {
+      return;
+    }
+
+    if (!ok) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            provider.actionError ?? 'Something went wrong. Please try again.',
+          ),
+        ),
+      );
+      provider.clearActionError();
+      return;
+    }
+
+    messenger.showSnackBar(
+      SnackBar(content: Text('${member.displayName} was removed')),
     );
   }
 
