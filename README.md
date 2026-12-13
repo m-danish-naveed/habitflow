@@ -116,6 +116,8 @@ users/{uid}/habits/{habitId}
 - Members update their own numbers automatically from their phone, so joining or leaving needs no server.
 - Ranking is by top streak, then weekly percent, then name; members equal on both streak and percent share a rank.
 - Limits: 20 members per circle and 5 circles per user.
+- The owner can remove members. Removed members are added to the circle's `bannedIds`, so they cannot rejoin with the same code.
+- The join code is still the only way in, so share it only with people you trust.
 - Limitation: streaks are self-reported. Verifying them would need Cloud Functions on the paid plan.
 
 ## Getting started
