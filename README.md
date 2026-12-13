@@ -39,10 +39,12 @@ lib/
 - [x] Email register / login / logout
 - [x] Password reset
 - [x] First-launch onboarding
-- [x] Light / dark Material 3 theme
+- [x] Light theme toggle with system following
+- [x] Profile editing
 - [x] Habits CRUD
 - [x] Validated Firestore security rules
 - [x] Daily tracking and streaks
+- [x] Streak celebration and card animations
 - [x] Weekly chart
 - [x] Reminders
 - [ ] Settings
@@ -93,6 +95,18 @@ users/{uid}/habits/{habitId}
 - Notification ids are stable across app runs.
 - Scheduling is inexact, so a reminder can arrive a few minutes late.
 - Known limitations: a reminder still fires if the habit was already ticked, and some phone brands need autostart plus unrestricted battery for HabitFlow.
+
+## Settings
+
+- The theme choice (System, Light) is stored on the phone with shared_preferences and loaded before the first frame.
+- The display name is edited in Firestore (`users/{uid}`) and shown live through a stream.
+
+## Animations
+
+- A confetti burst and a message celebrate streak milestones at 3, 7, 14, 30, 60 and 90 days (the list ends at 90 because only 90 days are loaded).
+- Habit cards fade and slide in with a short staggered entrance.
+- The streak number animates when it changes.
+- All animations are switched off when the phone's reduced-motion setting is on.
 
 ## Getting started
 
