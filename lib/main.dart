@@ -2,6 +2,7 @@
 import 'package:firebase_auth/firebase_auth.dart' hide AuthProvider;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
@@ -30,6 +31,7 @@ import 'services/notification_service.dart';
 import 'services/onboarding_service.dart';
 import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
+import 'theme/app_tokens.dart';
 import 'utils/lock_timeout.dart';
 import 'widgets/app_lock_gate.dart';
 
@@ -38,6 +40,9 @@ Future<void> main() async {
   // Firebase talks to the platform (Android), so Flutter's bindings
   // must be ready before we initialize it.
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Let the app draw behind the system bars; the theme colours them below.
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   // Connect this app to the Firebase project defined in firebase_options.dart.
   await Firebase.initializeApp(
@@ -306,8 +311,32 @@ class HabitFlowApp extends StatelessWidget {
             // between Login and Home.
             home: onboardingSeen ? const AuthGate() : const _OnboardingHost(),
             // Above the Navigator, so the lock covers every screen and sheet.
-            builder: (context, child) =>
-                _AppLockBridge(child: child ?? const SizedBox.shrink()),
+            // The system bars are tinted here, from the active theme tokens.
+            builder: (context, child) {
+              final AppTokens tokens = context.tokens;
+              final bool isDark =
+                  Theme.of(context).brightness == Brightness.dark;
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: SystemUiOverlayStyle(
+                  statusBarColor: tokens.background.withValues(alpha: 0),
+                  statusBarIconBrightness: isDark
+                      ? Brightness.light
+                      : Brightness.dark,
+                  statusBarBrightness: isDark
+                      ? Brightness.dark
+                      : Brightness.light,
+                  systemNavigationBarColor: tokens.background,
+                  systemNavigationBarIconBrightness: isDark
+                      ? Brightness.light
+                      : Brightness.dark,
+                  systemNavigationBarDividerColor:
+                      tokens.background.withValues(alpha: 0),
+                ),
+                child: _AppLockBridge(
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              );
+            },
           );
         },
       ),
