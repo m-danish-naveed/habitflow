@@ -237,6 +237,10 @@ class CircleService {
     }
 
     try {
+      // Messages first: the message delete rule still needs the circle
+      // document to exist.
+      await _deleteAllMessages(circle.id);
+
       final QuerySnapshot<Map<String, dynamic>> members = await _members(
         circle.id,
       ).get();
@@ -250,6 +254,35 @@ class CircleService {
       await batch.commit();
     } on FirebaseException catch (error) {
       throw CircleFailure(HabitService.messageForCode(error.code));
+    }
+  }
+
+  /// Firestore never deletes subcollections automatically, so the chat is
+  /// removed by hand in batches of 400. Source.server fails fast when offline
+  /// instead of looping over cached documents.
+  Future<void> _deleteAllMessages(String circleId) async {
+    final Query<Map<String, dynamic>> messages = _circles
+        .doc(circleId)
+        .collection('messages');
+
+    for (int round = 0; round < 50; round++) {
+      final QuerySnapshot<Map<String, dynamic>> snapshot = await messages
+          .limit(400)
+          .get(const GetOptions(source: Source.server));
+
+      if (snapshot.docs.isEmpty) {
+        return;
+      }
+
+      final WriteBatch batch = _firestore.batch();
+      for (final doc in snapshot.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+
+      if (snapshot.docs.length < 400) {
+        return;
+      }
     }
   }
 
