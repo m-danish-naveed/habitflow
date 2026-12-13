@@ -70,5 +70,20 @@ void main() {
       expect(find.byIcon(Icons.local_fire_department_rounded), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
     });
+
+    testWidgets('the number updates with an animation', (tester) async {
+      await tester.pumpWidget(
+        wrap(HabitCard(habit: makeHabit(), currentStreak: 3)),
+      );
+      expect(find.text('3'), findsOneWidget);
+
+      await tester.pumpWidget(
+        wrap(HabitCard(habit: makeHabit(), currentStreak: 4)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('3'), findsNothing);
+    });
   });
 }
