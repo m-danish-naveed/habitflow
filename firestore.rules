@@ -129,6 +129,18 @@ service cloud.firestore {
           && data.statsDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
     }
 
+    // Chat message. createdAt must be the server time, senderId must be the caller.
+    function validMessage(data) {
+      return data.keys().hasOnly(['senderId', 'senderName', 'text', 'createdAt'])
+          && data.keys().hasAll(['senderId', 'senderName', 'text', 'createdAt'])
+          && data.senderId == request.auth.uid
+          && data.senderName is string
+          && data.senderName.size() >= 2 && data.senderName.size() <= 50
+          && data.text is string
+          && data.text.size() >= 1 && data.text.size() <= 500
+          && data.createdAt == request.time;
+    }
+
     // ---------- Paths ----------
     match /users/{userId} {
       allow read: if isOwner(userId);
@@ -204,6 +216,24 @@ service cloud.firestore {
         // any member document (used when the owner deletes the circle).
         allow delete: if signedIn()
                       && (request.auth.uid == memberId || isCircleOwner(circleId));
+      }
+
+      match /messages/{messageId} {
+        // Only current members can read the chat. Membership is checked on every
+        // request, so a removed member loses access immediately.
+        allow read: if isCircleMember(circleId);
+
+        allow create: if isCircleMember(circleId)
+                      && validMessage(request.resource.data);
+
+        // Messages cannot be edited.
+        allow update: if false;
+
+        // A sender can delete their own message; the circle owner can delete any
+        // message (moderation, and clean-up when the circle is deleted).
+        allow delete: if isCircleMember(circleId)
+                      && (resource.data.senderId == request.auth.uid
+                          || isCircleOwner(circleId));
       }
     }
 
