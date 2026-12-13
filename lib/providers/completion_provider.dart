@@ -70,6 +70,22 @@ class CompletionProvider extends ChangeNotifier {
     );
   }
 
+  /// The streak the habit would have if [today] were ticked.
+  /// Used to predict a milestone before the write finishes. The stored set is
+  /// copied and never modified.
+  StreakResult streakIfCompleted(Habit habit, DateTime today) {
+    final Set<String> predicted = <String>{
+      ...keysFor(habit.id),
+      DateKeys.fromDate(today),
+    };
+
+    return StreakCalculator.calculate(
+      scheduledDays: habit.scheduledDays,
+      completedDateKeys: predicted,
+      today: today,
+    );
+  }
+
   /// Keeps one listener per habit, following the user and the habit list.
   void updateHabits(String? uid, List<Habit> habits) {
     if (uid != _uid) {

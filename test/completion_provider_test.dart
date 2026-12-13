@@ -257,4 +257,42 @@ void main() {
       expect(await provider.toggle(h1, DateTime(2026, 12, 12)), isFalse);
     });
   });
+
+  group('CompletionProvider.streakIfCompleted', () {
+    test('predicts the streak a tick will create without changing storage',
+        () async {
+      final Habit h1 = makeHabit('h1');
+      provider.updateHabits('u1', <Habit>[h1]);
+      fake.controllerFor('h1').add(<String>{
+        '2026-12-10',
+        '2026-12-11',
+      });
+      await Future<void>.delayed(Duration.zero);
+
+      final result = provider.streakIfCompleted(
+        h1,
+        DateTime(2026, 12, 12),
+      );
+
+      expect(result.current, 3);
+      // The stored set must be untouched.
+      expect(provider.keysFor('h1').length, 2);
+    });
+
+    test('matches the normal streak on a non-scheduled day', () async {
+      final Habit h1 = makeHabit('h1', days: const <int>[1]);
+      provider.updateHabits('u1', <Habit>[h1]);
+      fake.controllerFor('h1').add(<String>{'2026-12-07'});
+      await Future<void>.delayed(Duration.zero);
+
+      final normal = provider.streakFor(h1, DateTime(2026, 12, 12));
+      final predicted = provider.streakIfCompleted(
+        h1,
+        DateTime(2026, 12, 12),
+      );
+
+      expect(predicted.current, normal.current);
+      expect(predicted.best, normal.best);
+    });
+  });
 }
