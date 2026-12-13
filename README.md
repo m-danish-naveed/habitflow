@@ -44,6 +44,7 @@ lib/
 - [x] Habits CRUD
 - [x] Validated Firestore security rules
 - [x] Daily tracking and streaks
+- [x] Streak celebration and card animations
 - [x] Weekly chart
 - [x] Reminders
 - [ ] Settings
@@ -99,6 +100,13 @@ users/{uid}/habits/{habitId}
 
 - The theme choice (System, Light) is stored on the phone with shared_preferences and loaded before the first frame.
 - The display name is edited in Firestore (`users/{uid}`) and shown live through a stream.
+
+## Animations
+
+- A confetti burst and a message celebrate streak milestones at 3, 7, 14, 30, 60 and 90 days (the list ends at 90 because only 90 days are loaded).
+- Habit cards fade and slide in with a short staggered entrance.
+- The streak number animates when it changes.
+- All animations are switched off when the phone's reduced-motion setting is on.
 
 ## Getting started
 
