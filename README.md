@@ -48,7 +48,7 @@ lib/
 - [x] Weekly chart
 - [x] Reminders
 - [ ] Settings
-- [ ] Circles and leaderboard
+- [x] Circles and leaderboard
 - [ ] Group chat
 - [ ] Offline banner and biometric lock
 - [ ] Heatmap
@@ -107,6 +107,16 @@ users/{uid}/habits/{habitId}
 - Habit cards fade and slide in with a short staggered entrance.
 - The streak number animates when it changes.
 - All animations are switched off when the phone's reduced-motion setting is on.
+
+## Circles
+
+- Private circles are joined with a 6-character code.
+- Data lives at `circles/{code}` and `circles/{code}/members/{uid}`.
+- Only the name, top streak, best streak, weekly percent and stats date are shared.
+- Members update their own numbers automatically from their phone, so joining or leaving needs no server.
+- Ranking is by top streak, then weekly percent, then name; members equal on both streak and percent share a rank.
+- Limits: 20 members per circle and 5 circles per user.
+- Limitation: streaks are self-reported. Verifying them would need Cloud Functions on the paid plan.
 
 ## Getting started
 
