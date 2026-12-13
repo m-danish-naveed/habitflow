@@ -84,6 +84,7 @@ service cloud.firestore {
     function isJoining(oldData, newData) {
       return newData.memberIds is list
           && !(request.auth.uid in oldData.memberIds)
+          && !(request.auth.uid in oldData.get('bannedIds', []))
           && request.auth.uid in newData.memberIds
           && newData.memberIds.hasAll(oldData.memberIds)
           && newData.memberIds.size() == oldData.memberIds.size() + 1
@@ -98,6 +99,19 @@ service cloud.firestore {
           && !(request.auth.uid in newData.memberIds)
           && oldData.memberIds.hasAll(newData.memberIds)
           && newData.memberIds.size() == oldData.memberIds.size() - 1;
+    }
+
+    // Only the owner can remove another member. The removed person is added to
+    // bannedIds so they cannot rejoin with the same code. The owner stays a member.
+    function isRemovedByOwner(oldData, newData) {
+      return request.auth.uid == oldData.ownerId
+          && newData.memberIds is list
+          && newData.bannedIds is list
+          && newData.memberIds.size() == oldData.memberIds.size() - 1
+          && oldData.memberIds.hasAll(newData.memberIds)
+          && request.auth.uid in newData.memberIds
+          && newData.bannedIds.hasAll(oldData.get('bannedIds', []))
+          && newData.bannedIds.size() <= 50;
     }
 
     // The only data about a user that other circle members can see.
@@ -156,9 +170,14 @@ service cloud.firestore {
       allow create: if signedIn() && validCircleCreate(request.resource.data, circleId);
 
       allow update: if signedIn()
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
-                    && (isJoining(resource.data, request.resource.data)
-                        || isLeaving(resource.data, request.resource.data));
+                    && (
+                      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+                        && (isJoining(resource.data, request.resource.data)
+                            || isLeaving(resource.data, request.resource.data)))
+                      ||
+                      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'bannedIds'])
+                        && isRemovedByOwner(resource.data, request.resource.data))
+                    );
 
       allow delete: if signedIn() && request.auth.uid == resource.data.ownerId;
 
