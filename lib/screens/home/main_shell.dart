@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../widgets/coming_soon_tab.dart';
+import '../circles/circle_screen.dart';
 import '../profile/profile_screen.dart';
 import '../progress/progress_screen.dart';
 import 'today_screen.dart';
@@ -19,7 +19,7 @@ class _MainShellState extends State<MainShell> {
   static const List<Widget> _tabs = <Widget>[
     TodayScreen(),
     ProgressScreen(),
-    ComingSoonTab(icon: Icons.groups_rounded, title: 'Circle'),
+    CircleScreen(),
     ProfileScreen(),
   ];
 
