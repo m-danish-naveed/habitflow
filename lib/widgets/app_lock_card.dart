@@ -50,15 +50,7 @@ class AppLockCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            child: Text(
-              'Security',
-              style: textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+          const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 12),
             title: const Text('App lock'),
