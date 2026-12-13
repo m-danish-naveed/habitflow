@@ -46,6 +46,89 @@ service cloud.firestore {
           && data.createdAt == request.time;
     }
 
+    // ---------- Circles (Phase 7) ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function circlePath(circleId) {
+      return /databases/$(database)/documents/circles/$(circleId);
+    }
+
+    // The signed-in user is listed in memberIds of the circle as it is BEFORE this request.
+    function isCircleMember(circleId) {
+      return signedIn()
+          && request.auth.uid in get(circlePath(circleId)).data.memberIds;
+    }
+
+    function isCircleOwner(circleId) {
+      return signedIn()
+          && get(circlePath(circleId)).data.ownerId == request.auth.uid;
+    }
+
+    // Join codes: 6 characters, no I, L, O, 0 or 1.
+    function validCircleCreate(data, circleId) {
+      return data.keys().hasOnly(['name', 'ownerId', 'memberIds', 'createdAt'])
+          && data.keys().hasAll(['name', 'ownerId', 'memberIds', 'createdAt'])
+          && circleId.matches('^[A-HJ-KM-NP-Z2-9]{6}$')
+          && data.name is string
+          && data.name.size() >= 2 && data.name.size() <= 30
+          && data.ownerId == request.auth.uid
+          && data.memberIds is list
+          && data.memberIds.size() == 1
+          && data.memberIds[0] == request.auth.uid
+          && data.createdAt == request.time;
+    }
+
+    // A user may add ONLY themselves, up to 20 members.
+    function isJoining(oldData, newData) {
+      return newData.memberIds is list
+          && !(request.auth.uid in oldData.memberIds)
+          && !(request.auth.uid in oldData.get('bannedIds', []))
+          && request.auth.uid in newData.memberIds
+          && newData.memberIds.hasAll(oldData.memberIds)
+          && newData.memberIds.size() == oldData.memberIds.size() + 1
+          && newData.memberIds.size() <= 20;
+    }
+
+    // A user may remove ONLY themselves, and the owner cannot leave (the owner deletes the circle instead).
+    function isLeaving(oldData, newData) {
+      return newData.memberIds is list
+          && request.auth.uid in oldData.memberIds
+          && request.auth.uid != oldData.ownerId
+          && !(request.auth.uid in newData.memberIds)
+          && oldData.memberIds.hasAll(newData.memberIds)
+          && newData.memberIds.size() == oldData.memberIds.size() - 1;
+    }
+
+    // Only the owner can remove another member. The removed person is added to
+    // bannedIds so they cannot rejoin with the same code. The owner stays a member.
+    function isRemovedByOwner(oldData, newData) {
+      return request.auth.uid == oldData.ownerId
+          && newData.memberIds is list
+          && newData.bannedIds is list
+          && newData.memberIds.size() == oldData.memberIds.size() - 1
+          && oldData.memberIds.hasAll(newData.memberIds)
+          && request.auth.uid in newData.memberIds
+          && newData.bannedIds.hasAll(oldData.get('bannedIds', []))
+          && newData.bannedIds.size() <= 50;
+    }
+
+    // The only data about a user that other circle members can see.
+    function validMember(data) {
+      return data.keys().hasOnly(['displayName', 'topStreak', 'bestStreak',
+                                  'weeklyPercent', 'statsDate', 'joinedAt', 'updatedAt'])
+          && data.keys().hasAll(['displayName', 'topStreak', 'bestStreak',
+                                 'weeklyPercent', 'statsDate', 'joinedAt', 'updatedAt'])
+          && data.displayName is string
+          && data.displayName.size() >= 2 && data.displayName.size() <= 50
+          && data.topStreak is int && data.topStreak >= 0 && data.topStreak <= 365
+          && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 365
+          && data.weeklyPercent is int && data.weeklyPercent >= 0 && data.weeklyPercent <= 100
+          && data.statsDate is string
+          && data.statsDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
     // ---------- Paths ----------
     match /users/{userId} {
       allow read: if isOwner(userId);
@@ -74,6 +157,53 @@ service cloud.firestore {
                                 && validCompletion(request.resource.data, completionId)
                                 && exists(/databases/$(database)/documents/users/$(userId)/habits/$(habitId));
         }
+      }
+    }
+
+    // ---------- Circles ----------
+    match /circles/{circleId} {
+      // get = read one circle by its exact code (needed to join).
+      // list = only circles the user already belongs to (no browsing).
+      allow get: if signedIn();
+      allow list: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      allow create: if signedIn() && validCircleCreate(request.resource.data, circleId);
+
+      allow update: if signedIn()
+                    && (
+                      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+                        && (isJoining(resource.data, request.resource.data)
+                            || isLeaving(resource.data, request.resource.data)))
+                      ||
+                      (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'bannedIds'])
+                        && isRemovedByOwner(resource.data, request.resource.data))
+                    );
+
+      allow delete: if signedIn() && request.auth.uid == resource.data.ownerId;
+
+      match /members/{memberId} {
+        allow read: if isCircleMember(circleId);
+
+        // getAfter() reads the circle as it will be after the batch, so joining
+        // (add to memberIds + create own member document) works in ONE atomic batch.
+        allow create: if signedIn()
+                      && request.auth.uid == memberId
+                      && request.auth.uid in getAfter(circlePath(circleId)).data.memberIds
+                      && validMember(request.resource.data)
+                      && request.resource.data.joinedAt == request.time
+                      && request.resource.data.updatedAt == request.time;
+
+        allow update: if signedIn()
+                      && request.auth.uid == memberId
+                      && isCircleMember(circleId)
+                      && validMember(request.resource.data)
+                      && request.resource.data.joinedAt == resource.data.joinedAt
+                      && request.resource.data.updatedAt == request.time;
+
+        // A member can remove their own document (leaving). The owner can remove
+        // any member document (used when the owner deletes the circle).
+        allow delete: if signedIn()
+                      && (request.auth.uid == memberId || isCircleOwner(circleId));
       }
     }
 

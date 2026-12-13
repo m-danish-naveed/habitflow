@@ -49,4 +49,12 @@ class DateKeys {
   static DateTime startOfWeek(DateTime d) {
     return DateTime(d.year, d.month, d.day - (d.weekday - 1));
   }
+
+  /// Whole calendar days from [earlier] to [later].
+  /// UTC is used so daylight saving changes can never produce an off-by-one.
+  static int daysBetween(DateTime later, DateTime earlier) {
+    final DateTime a = DateTime.utc(later.year, later.month, later.day);
+    final DateTime b = DateTime.utc(earlier.year, earlier.month, earlier.day);
+    return a.difference(b).inDays;
+  }
 }

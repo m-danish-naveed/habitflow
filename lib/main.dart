@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/circle_provider.dart';
+import 'providers/circle_stats_coordinator.dart';
 import 'providers/completion_provider.dart';
 import 'providers/habit_provider.dart';
 import 'providers/profile_provider.dart';
@@ -14,6 +16,7 @@ import 'providers/theme_provider.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'services/auth_service.dart';
+import 'services/circle_service.dart';
 import 'services/completion_service.dart';
 import 'services/habit_service.dart';
 import 'services/notification_service.dart';
@@ -84,6 +87,7 @@ class HabitFlowApp extends StatelessWidget {
         Provider<AuthService>(create: (_) => AuthService()),
         Provider<HabitService>(create: (_) => HabitService()),
         Provider<CompletionService>(create: (_) => CompletionService()),
+        Provider<CircleService>(create: (_) => CircleService()),
         // Already initialised in main(), so share the same instance.
         Provider<NotificationService>.value(value: notifications),
         Provider<SettingsService>.value(value: settings),
@@ -153,6 +157,62 @@ class HabitFlowApp extends StatelessWidget {
             );
             return previous;
           },
+        ),
+
+        // Circles the signed-in user belongs to.
+        ChangeNotifierProxyProvider<User?, CircleProvider>(
+          create: (context) => CircleProvider(context.read<CircleService>()),
+          update: (context, user, previous) {
+            previous!.updateUser(user?.uid);
+            return previous;
+          },
+        ),
+
+        // Stats are derived from the habit data, so they are pushed to the
+        // cloud automatically whenever they change.
+        ProxyProvider5<
+          User?,
+          ProfileProvider,
+          HabitProvider,
+          CompletionProvider,
+          CircleProvider,
+          CircleStatsCoordinator
+        >(
+          // lazy: false is important: nothing reads this provider, so without
+          // it the coordinator would never be created and never run.
+          lazy: false,
+          create: (context) =>
+              CircleStatsCoordinator(context.read<CircleService>()),
+          update:
+              (
+                context,
+                user,
+                profileProvider,
+                habitProvider,
+                completionProvider,
+                circleProvider,
+                previous,
+              ) {
+                previous!.onChanged(
+                  uid: user?.uid,
+                  displayName: profileProvider.displayName(user),
+                  habits: habitProvider.habits,
+                  completedByHabit: <String, Set<String>>{
+                    for (final habit in habitProvider.habits)
+                      habit.id: completionProvider.keysFor(habit.id),
+                  },
+                  ready: !habitProvider.isLoading &&
+                      habitProvider.errorMessage == null &&
+                      !completionProvider.isLoading &&
+                      completionProvider.errorMessage == null &&
+                      !circleProvider.isLoading &&
+                      circleProvider.errorMessage == null,
+                  circleIds: circleProvider.circles
+                      .map((circle) => circle.id)
+                      .toList(),
+                );
+                return previous;
+              },
         ),
       ],
       child: Consumer<ThemeProvider>(
