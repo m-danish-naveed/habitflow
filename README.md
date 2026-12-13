@@ -50,7 +50,8 @@ lib/
 - [ ] Settings
 - [x] Circles and leaderboard
 - [x] Group chat
-- [ ] Offline banner and biometric lock
+- [x] Offline banner
+- [ ] Biometric lock
 - [ ] Heatmap
 
 ## Firestore data model
@@ -130,6 +131,14 @@ users/{uid}/habits/{habitId}
 - Unread dots use one document per circle plus a per-device "last seen" marker.
 - Works offline: messages queue and show a clock until the server confirms.
 - Limitations: no push notifications for new messages on the free plan, no spam limit, and messages are not end-to-end encrypted (project admins can read them in the console).
+
+## Offline behavior
+
+- Firestore keeps a local copy and queues writes.
+- Ticking habits, sending chat messages and adding or editing habits work offline and sync later. A habit save waits up to 3 seconds for the server, then reports that it was saved on the phone.
+- Deleting a habit, all circle actions (create, join, leave, delete, remove member) and changing the name need the internet.
+- The banner appears after 2 seconds offline.
+- Limitation: connectivity_plus reports the network type, not whether the internet really works.
 
 ## Getting started
 
