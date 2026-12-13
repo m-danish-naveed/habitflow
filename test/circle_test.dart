@@ -5,12 +5,16 @@ import 'package:habitflow/models/circle.dart';
 void main() {
   final DateTime createdAt = DateTime(2026, 12, 1, 10, 30);
 
-  Circle buildCircle({int members = 2}) => Circle(
+  Circle buildCircle({
+    int members = 2,
+    List<String> banned = const <String>[],
+  }) => Circle(
     id: 'ABC234',
     name: 'Study buddies',
     ownerId: 'u1',
     memberIds: List<String>.generate(members, (i) => 'u${i + 1}'),
     createdAt: createdAt,
+    bannedIds: banned,
   );
 
   group('Circle.toMap', () {
@@ -56,6 +60,19 @@ void main() {
 
       expect(circle.createdAt, isA<DateTime>());
     });
+
+    test('restores bannedIds and defaults a missing list to empty', () {
+      final Circle withBanned = Circle.fromMap('ABC234', <String, dynamic>{
+        'bannedIds': <dynamic>['u9'],
+      });
+      final Circle withoutBanned = Circle.fromMap(
+        'ABC234',
+        <String, dynamic>{},
+      );
+
+      expect(withBanned.bannedIds, <String>['u9']);
+      expect(withoutBanned.bannedIds, isEmpty);
+    });
   });
 
   group('Circle membership', () {
@@ -72,6 +89,13 @@ void main() {
     test('isFull at 19 and 20 members', () {
       expect(buildCircle(members: 19).isFull, isFalse);
       expect(buildCircle(members: 20).isFull, isTrue);
+    });
+
+    test('isBanned', () {
+      final Circle circle = buildCircle(banned: <String>['u9']);
+
+      expect(circle.isBanned('u9'), isTrue);
+      expect(circle.isBanned('u1'), isFalse);
     });
   });
 

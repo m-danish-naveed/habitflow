@@ -8,6 +8,7 @@ class Circle {
     required this.ownerId,
     required this.memberIds,
     required this.createdAt,
+    this.bannedIds = const <String>[],
   });
 
   static const int maxMembers = 20;
@@ -21,10 +22,15 @@ class Circle {
   final List<String> memberIds;
   final DateTime createdAt;
 
+  /// People the owner removed. They cannot rejoin with the same code.
+  final List<String> bannedIds;
+
   /// The fields written to the document.
   /// id is left out because it is the document ID, and createdAt is left out
   /// because the service writes a server timestamp (the rule requires
-  /// createdAt == request.time).
+  /// createdAt == request.time). bannedIds is left out too: only the owner's
+  /// remove action ever writes it, and the create rule allows exactly four
+  /// fields.
   Map<String, dynamic> toMap() {
     return <String, dynamic>{
       'name': name,
@@ -36,6 +42,7 @@ class Circle {
   factory Circle.fromMap(String id, Map<String, dynamic> map) {
     final dynamic rawCreatedAt = map['createdAt'];
     final List<dynamic>? rawMembers = map['memberIds'] as List<dynamic>?;
+    final List<dynamic>? rawBanned = map['bannedIds'] as List<dynamic>?;
 
     return Circle(
       id: id,
@@ -46,10 +53,13 @@ class Circle {
       createdAt: rawCreatedAt is Timestamp
           ? rawCreatedAt.toDate()
           : DateTime.now(),
+      bannedIds: rawBanned?.whereType<String>().toList() ?? <String>[],
     );
   }
 
   bool isMember(String uid) => memberIds.contains(uid);
+
+  bool isBanned(String uid) => bannedIds.contains(uid);
 
   bool isOwner(String uid) => ownerId == uid;
 
