@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Habit loop: a white ring with a mint accent, and a check that breaks out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Ring with a gap at the top right. -->
+    <path
+        android:pathData="M78.78,44.98 A26.37,26.37 0 1 1 63.02,29.22"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6.33"
+        android:strokeLineCap="round" />
+    <!-- Mint accent on the lower left: AppColors.secondary. -->
+    <path
+        android:pathData="M40.82,76.84 A26.37,26.37 0 0 1 27.73,56.30"
+        android:strokeColor="#FF00B894"
+        android:strokeWidth="6.33"
+        android:strokeLineCap="round" />
+    <!-- Check mark; its tip passes through the ring's gap. -->
+    <path
+        android:pathData="M40.6,56.42 L50.1,66.97 L73.83,37.97"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="8.23"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
