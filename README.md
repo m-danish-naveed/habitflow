@@ -49,7 +49,7 @@ lib/
 - [x] Reminders
 - [ ] Settings
 - [x] Circles and leaderboard
-- [ ] Group chat
+- [x] Group chat
 - [ ] Offline banner and biometric lock
 - [ ] Heatmap
 
@@ -119,6 +119,17 @@ users/{uid}/habits/{habitId}
 - The owner can remove members. Removed members are added to the circle's `bannedIds`, so they cannot rejoin with the same code.
 - The join code is still the only way in, so share it only with people you trust.
 - Limitation: streaks are self-reported. Verifying them would need Cloud Functions on the paid plan.
+
+## Chat
+
+- One chat per circle at `circles/{code}/messages`.
+- Members only, enforced by the security rules on every request.
+- Text only, 1 to 500 characters.
+- Messages cannot be edited; senders can delete their own and the owner can delete any.
+- Only the newest 50 messages are loaded.
+- Unread dots use one document per circle plus a per-device "last seen" marker.
+- Works offline: messages queue and show a clock until the server confirms.
+- Limitations: no push notifications for new messages on the free plan, no spam limit, and messages are not end-to-end encrypted (project admins can read them in the console).
 
 ## Getting started
 
