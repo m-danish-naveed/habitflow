@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../models/circle.dart';
 import '../../models/circle_member.dart';
+import '../../providers/chat_provider.dart';
 import '../../providers/circle_provider.dart';
 import '../../providers/circle_stats_coordinator.dart';
 import '../../theme/app_colors.dart';
@@ -17,6 +18,7 @@ import '../../widgets/fade_slide_in.dart';
 import '../../widgets/leaderboard_tile.dart';
 import '../../widgets/podium.dart';
 import '../../widgets/primary_button.dart';
+import 'chat_screen.dart';
 
 /// Circle tab: invite code and leaderboard for a private circle.
 class CircleScreen extends StatefulWidget {
@@ -109,6 +111,7 @@ class _CircleScreenState extends State<CircleScreen>
   ) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    final ChatProvider chatProvider = context.watch<ChatProvider>();
 
     if (provider.isLoading && provider.circles.isEmpty) {
       return <Widget>[
@@ -193,10 +196,14 @@ class _CircleScreenState extends State<CircleScreen>
                 for (final Circle circle in provider.circles)
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(circle.name),
-                      selected: provider.selectedCircle?.id == circle.id,
-                      onSelected: (_) => provider.selectCircle(circle.id),
+                    child: Badge(
+                      smallSize: 8,
+                      isLabelVisible: chatProvider.hasUnread(circle.id),
+                      child: ChoiceChip(
+                        label: Text(circle.name),
+                        selected: provider.selectedCircle?.id == circle.id,
+                        onSelected: (_) => provider.selectCircle(circle.id),
+                      ),
                     ),
                   ),
               ],
@@ -243,6 +250,31 @@ class _CircleScreenState extends State<CircleScreen>
                 CircleCodeCard(code: selected.id),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+    children.add(
+      FadeSlideIn(
+        index: section++,
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.tonalIcon(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => ChatScreen(
+                    circleId: selected.id,
+                    circleName: selected.name,
+                  ),
+                ),
+              );
+            },
+            icon: Badge(
+              isLabelVisible: chatProvider.hasUnread(selected.id),
+              child: const Icon(Icons.chat_bubble_rounded),
+            ),
+            label: const Text('Circle chat'),
           ),
         ),
       ),
