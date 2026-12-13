@@ -8,6 +8,19 @@ import 'weekly_stats.dart';
 class MemberStatsCalculator {
   const MemberStatsCalculator._();
 
+  /// The security rule requires 2 to 50 characters, so an empty or very long
+  /// name must never reach Firestore.
+  static String sanitizeName(String name) {
+    final String trimmed = name.trim();
+    if (trimmed.length < 2) {
+      return 'HabitFlow user';
+    }
+    if (trimmed.length > 50) {
+      return trimmed.substring(0, 50);
+    }
+    return trimmed;
+  }
+
   static MemberStats compute({
     required String displayName,
     required List<Habit> habits,
@@ -50,7 +63,7 @@ class MemberStatsCalculator {
     final int weeklyPercent = rate == null ? 0 : (rate * 100).round();
 
     return MemberStats(
-      displayName: displayName.trim(),
+      displayName: sanitizeName(displayName),
       topStreak: topStreak,
       bestStreak: bestStreak,
       weeklyPercent: weeklyPercent,

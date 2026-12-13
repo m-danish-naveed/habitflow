@@ -174,4 +174,21 @@ void main() {
 
     expect(stats.displayName, 'Danish');
   });
+
+  group('MemberStatsCalculator.sanitizeName', () {
+    test('empty and one character become the fallback', () {
+      expect(MemberStatsCalculator.sanitizeName(''), 'HabitFlow user');
+      expect(MemberStatsCalculator.sanitizeName('A'), 'HabitFlow user');
+    });
+
+    test('trims a normal name', () {
+      expect(MemberStatsCalculator.sanitizeName('  Sara  '), 'Sara');
+    });
+
+    test('cuts a very long name to 50 characters', () {
+      final String longName = 'a' * 60;
+
+      expect(MemberStatsCalculator.sanitizeName(longName).length, 50);
+    });
+  });
 }
