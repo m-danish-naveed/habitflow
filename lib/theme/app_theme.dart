@@ -147,10 +147,19 @@ class AppTheme {
         ),
       ),
 
-      // Snack bars: float above content with soft rounded corners.
+      // Snack bars: solid dark panel with bright, high-contrast text.
+      // M3's default text color is dark on dark in dark mode, which made
+      // error messages almost unreadable, so the colors are set explicitly.
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark ? AppColors.darkSurface : Colors.black87,
+        backgroundColor: AppColors.darkSurface,
+        actionTextColor: AppColors.secondary,
+        contentTextStyle: GoogleFonts.plusJakartaSans(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
+        elevation: 4,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
