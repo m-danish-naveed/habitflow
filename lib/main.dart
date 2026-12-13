@@ -10,6 +10,7 @@ import 'providers/chat_provider.dart';
 import 'providers/circle_provider.dart';
 import 'providers/circle_stats_coordinator.dart';
 import 'providers/completion_provider.dart';
+import 'providers/connectivity_provider.dart';
 import 'providers/habit_provider.dart';
 import 'providers/profile_provider.dart';
 import 'providers/reminder_coordinator.dart';
@@ -21,6 +22,7 @@ import 'services/chat_read_service.dart';
 import 'services/chat_service.dart';
 import 'services/circle_service.dart';
 import 'services/completion_service.dart';
+import 'services/connectivity_service.dart';
 import 'services/habit_service.dart';
 import 'services/notification_service.dart';
 import 'services/onboarding_service.dart';
@@ -93,6 +95,7 @@ class HabitFlowApp extends StatelessWidget {
         Provider<CircleService>(create: (_) => CircleService()),
         Provider<ChatService>(create: (_) => ChatService()),
         Provider<ChatReadService>(create: (_) => ChatReadService()),
+        Provider<ConnectivityService>(create: (_) => ConnectivityService()),
         // Already initialised in main(), so share the same instance.
         Provider<NotificationService>.value(value: notifications),
         Provider<SettingsService>.value(value: settings),
@@ -100,6 +103,14 @@ class HabitFlowApp extends StatelessWidget {
         // The saved theme choice, loaded before the first frame.
         ChangeNotifierProvider<ThemeProvider>(
           create: (_) => ThemeProvider(settings, themeMode),
+        ),
+
+        // Watches the phone's network connection for the offline banner and
+        // the internet guards.
+        ChangeNotifierProvider<ConnectivityProvider>(
+          create: (context) => ConnectivityProvider(
+            context.read<ConnectivityService>(),
+          )..start(),
         ),
 
         // UI-facing auth state (loading flag, error message, results).
