@@ -16,6 +16,7 @@ class AppTextField extends StatefulWidget {
     this.onFieldSubmitted,
     this.enabled = true,
     this.maxLines = 1,
+    this.textCapitalization = TextCapitalization.none,
   });
 
   final TextEditingController controller;
@@ -29,6 +30,7 @@ class AppTextField extends StatefulWidget {
   final ValueChanged<String>? onFieldSubmitted;
   final bool enabled;
   final int maxLines;
+  final TextCapitalization textCapitalization;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
@@ -58,6 +60,7 @@ class _AppTextFieldState extends State<AppTextField> {
       onFieldSubmitted: widget.onFieldSubmitted,
       enabled: widget.enabled,
       maxLines: widget.maxLines,
+      textCapitalization: widget.textCapitalization,
       // Label and hint only; the theme supplies the rest of the decoration.
       decoration: InputDecoration(
         labelText: widget.label,
