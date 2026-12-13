@@ -31,6 +31,7 @@ import 'services/onboarding_service.dart';
 import 'services/settings_service.dart';
 import 'theme/app_theme.dart';
 import 'utils/lock_timeout.dart';
+import 'widgets/app_lock_gate.dart';
 
 /// App entry point.
 Future<void> main() async {
@@ -304,6 +305,9 @@ class HabitFlowApp extends StatelessWidget {
             // First launch shows the intro; afterwards AuthGate decides
             // between Login and Home.
             home: onboardingSeen ? const AuthGate() : const _OnboardingHost(),
+            // Above the Navigator, so the lock covers every screen and sheet.
+            builder: (context, child) =>
+                _AppLockBridge(child: child ?? const SizedBox.shrink()),
           );
         },
       ),
@@ -337,5 +341,20 @@ class _OnboardingHostState extends State<_OnboardingHost> {
       return const AuthGate();
     }
     return OnboardingScreen(onFinished: _finishOnboarding);
+  }
+}
+
+/// Watches the signed-in state and wraps the Navigator with the lock gate.
+class _AppLockBridge extends StatelessWidget {
+  const _AppLockBridge({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppLockGate(
+      signedIn: context.watch<User?>() != null,
+      child: child,
+    );
   }
 }
