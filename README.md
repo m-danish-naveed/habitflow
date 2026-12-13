@@ -51,7 +51,7 @@ lib/
 - [x] Circles and leaderboard
 - [x] Group chat
 - [x] Offline banner
-- [ ] Biometric lock
+- [x] Biometric app lock
 - [ ] Heatmap
 
 ## Firestore data model
@@ -139,6 +139,16 @@ users/{uid}/habits/{habitId}
 - Deleting a habit, all circle actions (create, join, leave, delete, remove member) and changing the name need the internet.
 - The banner appears after 2 seconds offline.
 - Limitation: connectivity_plus reports the network type, not whether the internet really works.
+
+## App lock
+
+- Optional lock (off by default) using the phone's fingerprint, face or PIN through local_auth.
+- The setting is stored on this device.
+- Choices: Immediately, 1 minute (default) and 5 minutes.
+- It locks on cold start and when returning after the chosen time.
+- Turning it on or off requires an unlock.
+- It turns itself off if the phone's screen lock is removed, so the user can never be locked out.
+- Limitations: it protects the app screens, not the data, and it does not hide the app preview in the recent apps screen.
 
 ## Getting started
 

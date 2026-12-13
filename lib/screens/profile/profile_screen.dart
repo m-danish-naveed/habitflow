@@ -7,6 +7,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../widgets/app_lock_card.dart';
 import '../../widgets/edit_name_sheet.dart';
 import '../../widgets/online_guard.dart';
 import 'about_screen.dart';
@@ -95,6 +96,8 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
             ),
+            const SizedBox(height: 16),
+            const AppLockCard(),
             const SizedBox(height: 16),
             Card(
               clipBehavior: Clip.antiAlias,
