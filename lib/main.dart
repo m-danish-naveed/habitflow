@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/chat_provider.dart';
 import 'providers/circle_provider.dart';
 import 'providers/circle_stats_coordinator.dart';
 import 'providers/completion_provider.dart';
@@ -16,6 +17,8 @@ import 'providers/theme_provider.dart';
 import 'screens/auth/auth_gate.dart';
 import 'screens/onboarding/onboarding_screen.dart';
 import 'services/auth_service.dart';
+import 'services/chat_read_service.dart';
+import 'services/chat_service.dart';
 import 'services/circle_service.dart';
 import 'services/completion_service.dart';
 import 'services/habit_service.dart';
@@ -88,6 +91,8 @@ class HabitFlowApp extends StatelessWidget {
         Provider<HabitService>(create: (_) => HabitService()),
         Provider<CompletionService>(create: (_) => CompletionService()),
         Provider<CircleService>(create: (_) => CircleService()),
+        Provider<ChatService>(create: (_) => ChatService()),
+        Provider<ChatReadService>(create: (_) => ChatReadService()),
         // Already initialised in main(), so share the same instance.
         Provider<NotificationService>.value(value: notifications),
         Provider<SettingsService>.value(value: settings),
@@ -164,6 +169,24 @@ class HabitFlowApp extends StatelessWidget {
           create: (context) => CircleProvider(context.read<CircleService>()),
           update: (context, user, previous) {
             previous!.updateUser(user?.uid);
+            return previous;
+          },
+        ),
+
+        // Follows the signed-in user and the circle list so unread dots stay
+        // current.
+        ChangeNotifierProxyProvider2<User?, CircleProvider, ChatProvider>(
+          create: (context) => ChatProvider(
+            context.read<ChatService>(),
+            context.read<ChatReadService>(),
+          ),
+          update: (context, user, circleProvider, previous) {
+            previous!.updateCircles(
+              user?.uid,
+              circleProvider.circles.map((circle) => circle.id).toList(),
+              ready: !circleProvider.isLoading &&
+                  circleProvider.errorMessage == null,
+            );
             return previous;
           },
         ),
