@@ -21,6 +21,7 @@ class FakeCircleService implements CircleService {
   int joinCalls = 0;
   int leaveCalls = 0;
   int deleteCalls = 0;
+  final List<String> removedMembers = <String>[];
 
   StreamController<List<CircleMember>> memberControllerFor(String circleId) {
     return memberControllers.putIfAbsent(
@@ -85,6 +86,18 @@ class FakeCircleService implements CircleService {
     if (shouldFail) {
       throw const CircleFailure('fail');
     }
+  }
+
+  @override
+  Future<void> removeMember({
+    required String ownerUid,
+    required Circle circle,
+    required String memberUid,
+  }) async {
+    if (shouldFail) {
+      throw const CircleFailure('fail');
+    }
+    removedMembers.add('${circle.id}|$memberUid');
   }
 
   @override
@@ -281,6 +294,47 @@ void main() {
       expect(ok, isFalse);
       expect(provider.actionError, 'Only the owner can delete this circle.');
       expect(fake.deleteCalls, 0);
+    });
+
+    test('the owner can remove a member', () async {
+      provider.updateUser('u1');
+      fake.circlesController.add(<Circle>[
+        makeCircle('C1', owner: 'u1', members: <String>['u1', 'u2']),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      final bool ok = await provider.removeMember('u2');
+
+      expect(ok, isTrue);
+      expect(fake.removedMembers, <String>['C1|u2']);
+    });
+
+    test('a non-owner cannot remove members', () async {
+      provider.updateUser('u1');
+      fake.circlesController.add(<Circle>[
+        makeCircle('C1', owner: 'u2', members: <String>['u1', 'u2']),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      final bool ok = await provider.removeMember('u2');
+
+      expect(ok, isFalse);
+      expect(provider.actionError, 'Only the owner can remove members.');
+      expect(fake.removedMembers, isEmpty);
+    });
+
+    test('a failed removal returns false and sets actionError', () async {
+      provider.updateUser('u1');
+      fake.circlesController.add(<Circle>[
+        makeCircle('C1', owner: 'u1', members: <String>['u1', 'u2']),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+      fake.shouldFail = true;
+
+      final bool ok = await provider.removeMember('u2');
+
+      expect(ok, isFalse);
+      expect(provider.actionError, 'fail');
     });
 
     test('a second action while one is running is ignored', () async {

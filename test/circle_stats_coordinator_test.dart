@@ -71,6 +71,14 @@ class FakeCircleService implements CircleService {
     required Circle circle,
   }) =>
       throw UnimplementedError();
+
+  @override
+  Future<void> removeMember({
+    required String ownerUid,
+    required Circle circle,
+    required String memberUid,
+  }) =>
+      throw UnimplementedError();
 }
 
 void main() {

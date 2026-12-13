@@ -257,6 +257,29 @@ class CircleProvider extends ChangeNotifier {
     );
   }
 
+  /// Owner-only: removes a member and blocks them from rejoining.
+  Future<bool> removeMember(String memberUid) {
+    final Circle? circle = selectedCircle;
+    final String? uid = _uid;
+    if (circle == null || uid == null || !circle.isOwner(uid)) {
+      _actionError = 'Only the owner can remove members.';
+      notifyListeners();
+      return Future<bool>.value(false);
+    }
+
+    return _run<bool>(
+      (actionUid) async {
+        await _service.removeMember(
+          ownerUid: actionUid,
+          circle: circle,
+          memberUid: memberUid,
+        );
+        return true;
+      },
+      failureValue: false,
+    );
+  }
+
   /// One shared path for the four actions.
   /// Returns [failureValue] so the screen can decide what to show.
   Future<T> _run<T>(
