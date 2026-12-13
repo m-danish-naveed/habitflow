@@ -72,27 +72,6 @@ class _CircleScreenState extends State<CircleScreen>
                     ),
                   ),
                 ),
-                if (provider.circles.isNotEmpty)
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.add_circle_outline_rounded),
-                    onSelected: (value) {
-                      if (value == 'create') {
-                        showCreateCircleSheet(context);
-                      } else if (value == 'join') {
-                        showJoinCircleSheet(context);
-                      }
-                    },
-                    itemBuilder: (_) => const <PopupMenuEntry<String>>[
-                      PopupMenuItem<String>(
-                        value: 'create',
-                        child: Text('Create circle'),
-                      ),
-                      PopupMenuItem<String>(
-                        value: 'join',
-                        child: Text('Join with a code'),
-                      ),
-                    ],
-                  ),
               ],
             ),
             const SizedBox(height: 16),
@@ -213,6 +192,33 @@ class _CircleScreenState extends State<CircleScreen>
       );
       children.add(const SizedBox(height: 12));
     }
+
+    // Keep the way in visible even when a circle already exists.
+    children.add(
+      FadeSlideIn(
+        index: section++,
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => showJoinCircleSheet(context),
+                icon: const Icon(Icons.group_add_rounded),
+                label: const Text('Join with code'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => showCreateCircleSheet(context),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('New circle'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    children.add(const SizedBox(height: 16));
 
     final Circle? selected = provider.selectedCircle;
     if (selected == null) {
