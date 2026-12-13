@@ -1,4 +1,5 @@
 // The Firebase SDK exports its own AuthProvider, so hide it here.
+import 'package:confetti/confetti.dart';
 import 'package:firebase_auth/firebase_auth.dart' show User;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +12,9 @@ import '../../providers/habit_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/date_keys.dart';
+import '../../utils/streak_milestones.dart';
 import '../../widgets/confirm_delete_dialog.dart';
+import '../../widgets/fade_slide_in.dart';
 import '../../widgets/habit_card.dart';
 import '../../widgets/progress_ring.dart';
 import '../habits/habit_form_screen.dart';
@@ -27,15 +30,22 @@ class TodayScreen extends StatefulWidget {
 class _TodayScreenState extends State<TodayScreen>
     with WidgetsBindingObserver {
   DateTime _today = DateKeys.dateOnly(DateTime.now());
+  late final ConfettiController _confetti;
+
+  /// Milestones already celebrated today, so un-ticking and re-ticking does
+  /// not replay the same celebration.
+  final Set<String> _celebrated = <String>{};
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _confetti = ConfettiController(duration: const Duration(seconds: 2));
   }
 
   @override
   void dispose() {
+    _confetti.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -69,10 +79,49 @@ class _TodayScreenState extends State<TodayScreen>
   ) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
 
-    HapticFeedback.lightImpact();
-    final bool ok = await completion.toggle(habit, _today);
+    // Work out the celebration from data already in memory so it plays at
+    // once; the awaited write can take a long time when offline.
+    final bool wasDone = completion.isCompleted(habit.id, _today);
+    final int before = completion.streakFor(habit, _today).current;
+    final int after = wasDone
+        ? before
+        : completion.streakIfCompleted(habit, _today).current;
+    final int? milestone = wasDone
+        ? null
+        : StreakMilestones.reachedBy(before: before, after: after);
+    final String celebrationKey =
+        '${habit.id}|$milestone|${DateKeys.fromDate(_today)}';
 
-    if (!ok && mounted) {
+    // Start the write but do not wait for it before celebrating.
+    final Future<bool> future = completion.toggle(habit, _today);
+
+    final bool reducedMotion = MediaQuery.disableAnimationsOf(context);
+
+    if (milestone != null && !_celebrated.contains(celebrationKey)) {
+      _celebrated.add(celebrationKey);
+      HapticFeedback.heavyImpact();
+      if (!reducedMotion) {
+        _confetti.play();
+      }
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            StreakMilestones.message(milestone, habit.title),
+          ),
+        ),
+      );
+    } else {
+      HapticFeedback.lightImpact();
+    }
+
+    final bool ok = await future;
+    if (!mounted) {
+      return;
+    }
+
+    if (!ok) {
+      // The tick failed, so allow the milestone to celebrate again later.
+      _celebrated.remove(celebrationKey);
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -128,31 +177,59 @@ class _TodayScreenState extends State<TodayScreen>
         icon: const Icon(Icons.add),
         label: const Text('Add habit'),
       ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Text(
-              '${_greeting(DateTime.now())}, $greetingName',
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
+      body: Stack(
+        children: [
+          SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                Text(
+                  '${_greeting(DateTime.now())}, $greetingName',
+                  style: textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  DateFormat('EEEE, d MMMM').format(_today),
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: subtitleColor,
+                  ),
+                ),
+                ..._buildBody(
+                  context,
+                  habitProvider,
+                  completion,
+                  scheduled,
+                  others,
+                  done,
+                ),
+              ],
+            ),
+          ),
+          // Falls from the top and never blocks touches.
+          Align(
+            alignment: Alignment.topCenter,
+            child: IgnorePointer(
+              child: ConfettiWidget(
+                confettiController: _confetti,
+                blastDirectionality: BlastDirectionality.explosive,
+                numberOfParticles: 25,
+                gravity: 0.05,
+                shouldLoop: false,
+                colors: const <Color>[
+                  AppColors.primary,
+                  AppColors.success,
+                  AppColors.warning,
+                  AppColors.study,
+                  AppColors.health,
+                  AppColors.fitness,
+                  AppColors.personal,
+                ],
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              DateFormat('EEEE, d MMMM').format(_today),
-              style: textTheme.bodyMedium?.copyWith(color: subtitleColor),
-            ),
-            ..._buildBody(
-              context,
-              habitProvider,
-              completion,
-              scheduled,
-              others,
-              done,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -284,8 +361,20 @@ class _TodayScreenState extends State<TodayScreen>
     );
     children.add(const SizedBox(height: 12));
 
+    // One running index across both sections so the entrance stays staggered.
+    int cardIndex = 0;
+
     for (final Habit habit in scheduled) {
-      children.add(_habitRow(context, completion, habit, dimmed: false));
+      children.add(
+        _habitRow(
+          context,
+          completion,
+          habit,
+          dimmed: false,
+          index: cardIndex,
+        ),
+      );
+      cardIndex++;
     }
 
     if (others.isNotEmpty) {
@@ -299,7 +388,16 @@ class _TodayScreenState extends State<TodayScreen>
       children.add(const SizedBox(height: 8));
 
       for (final Habit habit in others) {
-        children.add(_habitRow(context, completion, habit, dimmed: true));
+        children.add(
+          _habitRow(
+            context,
+            completion,
+            habit,
+            dimmed: true,
+            index: cardIndex,
+          ),
+        );
+        cardIndex++;
       }
     }
 
@@ -377,39 +475,47 @@ class _TodayScreenState extends State<TodayScreen>
     CompletionProvider completion,
     Habit habit, {
     required bool dimmed,
+    required int index,
   }) {
     final ColorScheme colors = Theme.of(context).colorScheme;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Dismissible(
+      // The key keeps the animation state attached to the habit, so ticking,
+      // editing or switching tabs does not replay the entrance, while a newly
+      // added habit does animate in.
+      child: FadeSlideIn(
         key: ValueKey<String>(habit.id),
-        direction: DismissDirection.endToStart,
-        confirmDismiss: (_) => _confirmDismiss(context, habit),
-        background: Container(
-          decoration: BoxDecoration(
-            color: colors.error,
-            borderRadius: BorderRadius.circular(20),
+        index: index,
+        child: Dismissible(
+          key: ValueKey<String>(habit.id),
+          direction: DismissDirection.endToStart,
+          confirmDismiss: (_) => _confirmDismiss(context, habit),
+          background: Container(
+            decoration: BoxDecoration(
+              color: colors.error,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.only(right: 20),
+            child: Icon(Icons.delete_rounded, color: colors.onError),
           ),
-          alignment: Alignment.centerRight,
-          padding: const EdgeInsets.only(right: 20),
-          child: Icon(Icons.delete_rounded, color: colors.onError),
-        ),
-        child: HabitCard(
-          habit: habit,
-          dimmed: dimmed,
-          isCompleted: completion.isCompleted(habit.id, _today),
-          currentStreak: completion.streakFor(habit, _today).current,
-          onToggle: dimmed
-              ? null
-              : () => _toggle(context, completion, habit),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => HabitFormScreen(habit: habit),
-              ),
-            );
-          },
+          child: HabitCard(
+            habit: habit,
+            dimmed: dimmed,
+            isCompleted: completion.isCompleted(habit.id, _today),
+            currentStreak: completion.streakFor(habit, _today).current,
+            onToggle: dimmed
+                ? null
+                : () => _toggle(context, completion, habit),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => HabitFormScreen(habit: habit),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
