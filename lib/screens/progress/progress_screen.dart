@@ -6,11 +6,14 @@ import '../../models/habit.dart';
 import '../../providers/completion_provider.dart';
 import '../../providers/habit_provider.dart';
 import '../../theme/app_colors.dart';
-import '../../utils/category_icons.dart';
 import '../../utils/date_keys.dart';
+import '../../utils/streak_calculator.dart';
 import '../../utils/weekly_stats.dart';
 import '../../widgets/progress_ring.dart';
+import '../../widgets/streak_tile.dart';
 import '../../widgets/weekly_bar_chart.dart';
+import '../habits/habit_form_screen.dart';
+import 'streaks_screen.dart';
 
 /// Progress tab: weekly summary, bar chart and streak list.
 class ProgressScreen extends StatefulWidget {
@@ -83,18 +86,6 @@ class _ProgressScreenState extends State<ProgressScreen>
     final bool canGoBack =
         cutoff != null && !previousWeekStart.isBefore(cutoff);
 
-    final List<Habit> sortedHabits = List<Habit>.from(habitProvider.habits)
-      ..sort((a, b) {
-        final int byStreak = completion
-            .streakFor(b, _today)
-            .current
-            .compareTo(completion.streakFor(a, _today).current);
-        if (byStreak != 0) {
-          return byStreak;
-        }
-        return a.title.toLowerCase().compareTo(b.title.toLowerCase());
-      });
-
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -119,7 +110,6 @@ class _ProgressScreenState extends State<ProgressScreen>
               habitProvider,
               completion,
               summary,
-              sortedHabits,
             ),
           ],
         ),
@@ -188,7 +178,6 @@ class _ProgressScreenState extends State<ProgressScreen>
     HabitProvider habitProvider,
     CompletionProvider completion,
     WeekSummary summary,
-    List<Habit> sortedHabits,
   ) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
@@ -275,23 +264,114 @@ class _ProgressScreenState extends State<ProgressScreen>
     );
 
     children.add(const SizedBox(height: 24));
-    children.add(
-      Text(
-        'Habit streaks',
-        style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-      ),
-    );
-    children.add(const SizedBox(height: 12));
 
-    for (final Habit habit in sortedHabits) {
-      children.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _streakRow(context, completion, habit),
-        ),
-      );
+    // Compact streak overview: best value, how many are on track, top three.
+    final entries = habitProvider.habits
+        .map(
+          (habit) => (
+            habit: habit,
+            streak: completion.streakFor(habit, _today),
+          ),
+        )
+        .toList();
+    final List<({Habit habit, StreakResult streak})> active = entries
+        .where((entry) => entry.streak.current > 0)
+        .toList()
+      ..sort((a, b) {
+        final int byStreak = b.streak.current.compareTo(a.streak.current);
+        if (byStreak != 0) {
+          return byStreak;
+        }
+        return a.habit.title.toLowerCase().compareTo(
+          b.habit.title.toLowerCase(),
+        );
+      });
+
+    int best = 0;
+    for (final entry in entries) {
+      if (entry.streak.current > best) {
+        best = entry.streak.current;
+      }
     }
 
+    children.add(
+      Card(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.local_fire_department_rounded,
+                    color: AppColors.categoryColor('Fitness'),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Streaks',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(child: _stat(context, '$best', 'Best streak')),
+                  Expanded(
+                    child: _stat(
+                      context,
+                      '${active.length}',
+                      active.length == 1
+                          ? 'Habit on track'
+                          : 'Habits on track',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (active.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'No active streaks yet. Tick a habit today to start one.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: subtitleColor,
+                    ),
+                  ),
+                )
+              else
+                ...active.take(3).map(
+                  (entry) => StreakTile(
+                    habit: entry.habit,
+                    current: entry.streak.current,
+                    best: entry.streak.best,
+                    onTap: () => _openHabit(context, entry.habit),
+                  ),
+                ),
+              if (habitProvider.habits.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const StreaksScreen(),
+                      ),
+                    );
+                  },
+                  child: const Text('View all streaks'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+
+    children.add(const SizedBox(height: 8));
     children.add(
       Text(
         'Streaks are calculated from the last 90 days.',
@@ -300,6 +380,36 @@ class _ProgressScreenState extends State<ProgressScreen>
     );
 
     return children;
+  }
+
+  Widget _stat(BuildContext context, String value, String label) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
+
+    return Column(
+      children: [
+        Text(
+          value,
+          style: textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: textTheme.bodySmall?.copyWith(color: subtitleColor),
+        ),
+      ],
+    );
+  }
+
+  void _openHabit(BuildContext context, Habit habit) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HabitFormScreen(habit: habit),
+      ),
+    );
   }
 
   List<Widget> _placeholders(BuildContext context) {
@@ -383,74 +493,5 @@ class _ProgressScreenState extends State<ProgressScreen>
     );
   }
 
-  Widget _streakRow(
-    BuildContext context,
-    CompletionProvider completion,
-    Habit habit,
-  ) {
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
-    final Color categoryColor = AppColors.categoryColor(habit.category);
-    final streak = completion.streakFor(habit, _today);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: categoryColor.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                CategoryIcons.of(habit.category),
-                color: categoryColor,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                habit.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.local_fire_department_rounded,
-                      size: 18,
-                      color: AppColors.categoryColor('Fitness'),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      '${streak.current}',
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  'Best ${streak.best}',
-                  style: textTheme.bodySmall?.copyWith(color: subtitleColor),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
+
