@@ -82,4 +82,53 @@ void main() {
       expect(start.second, 0);
     });
   });
+
+  group('DateKeys.daysBetween', () {
+    test('counts forward across a year end', () {
+      expect(
+        DateKeys.daysBetween(
+          DateTime(2027, 1, 1),
+          DateTime(2026, 12, 31),
+        ),
+        1,
+      );
+    });
+
+    test('the same day is zero', () {
+      expect(
+        DateKeys.daysBetween(
+          DateTime(2026, 12, 12),
+          DateTime(2026, 12, 12),
+        ),
+        0,
+      );
+    });
+
+    test('counts backwards as negative', () {
+      expect(
+        DateKeys.daysBetween(
+          DateTime(2026, 12, 10),
+          DateTime(2026, 12, 12),
+        ),
+        -2,
+      );
+    });
+
+    test('daylight saving boundaries still count as one day', () {
+      expect(
+        DateKeys.daysBetween(
+          DateTime(2026, 3, 29),
+          DateTime(2026, 3, 28),
+        ),
+        1,
+      );
+      expect(
+        DateKeys.daysBetween(
+          DateTime(2026, 10, 25),
+          DateTime(2026, 10, 24),
+        ),
+        1,
+      );
+    });
+  });
 }
