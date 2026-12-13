@@ -14,6 +14,7 @@ import '../../widgets/circle_code_card.dart';
 import '../../widgets/confirm_action_dialog.dart';
 import '../../widgets/fade_slide_in.dart';
 import '../../widgets/leaderboard_tile.dart';
+import '../../widgets/online_guard.dart';
 import '../../widgets/podium.dart';
 import 'chat_screen.dart';
 
@@ -338,6 +339,10 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
     CircleProvider provider,
     CircleMember member,
   ) async {
+    if (!requireOnline(context, 'remove members')) {
+      return;
+    }
+
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
 
     final bool confirmed = await confirmAction(
@@ -379,6 +384,13 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
     Circle circle,
     bool isOwner,
   ) async {
+    if (!requireOnline(
+      context,
+      isOwner ? 'delete this circle' : 'leave this circle',
+    )) {
+      return;
+    }
+
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
 
     final bool confirmed = await confirmAction(

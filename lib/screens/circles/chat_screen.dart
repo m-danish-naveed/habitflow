@@ -14,6 +14,7 @@ import '../../utils/chat_date_label.dart';
 import '../../utils/chat_grouping.dart';
 import '../../widgets/chat_bubble.dart';
 import '../../widgets/confirm_action_dialog.dart';
+import '../../widgets/connectivity_banner.dart';
 import '../../widgets/date_chip.dart';
 
 /// One circle's chat room.
@@ -257,6 +258,8 @@ class _ChatViewState extends State<_ChatView> {
       ),
       body: Column(
         children: [
+          // Pushed outside the shell, so the chat needs its own banner.
+          const ConnectivityBanner(),
           Expanded(child: _messageArea(room, circle)),
           _inputBar(),
         ],
