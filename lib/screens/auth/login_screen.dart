@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
-import '../../theme/app_colors.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/brand_mark.dart';
 import '../../widgets/primary_button.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
@@ -87,25 +87,12 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Brand block. Align stops the stretch alignment from
-                // making the 72px square full width.
-                Align(
+                // Wordmark top-left, as on every auth page.
+                const Align(
                   alignment: Alignment.centerLeft,
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                    child: const Icon(
-                      Icons.check_rounded,
-                      color: Colors.white,
-                      size: 38,
-                    ),
-                  ),
+                  child: Wordmark(size: 26),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 28),
                 Text(
                   'Welcome back',
                   style: textTheme.headlineMedium?.copyWith(
