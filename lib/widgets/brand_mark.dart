@@ -5,7 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_tokens.dart';
 
-/// The HabitFlow mark: an open ring with a dot at the end of the arc.
+/// The HabitFlow mark: an open habit loop crossed by a check mark.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 40, this.color});
 
@@ -35,27 +35,40 @@ class _BrandMarkPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size canvasSize) {
-    final double stroke = size * 0.14;
+    // Geometry is shared with the launcher icon on a 108-unit grid, so the
+    // in-app mark and the home-screen icon stay identical.
+    final double unit = math.min(canvasSize.width, canvasSize.height) / 108;
     final Offset center = Offset(canvasSize.width / 2, canvasSize.height / 2);
-    final double radius = (size - stroke) / 2;
-    final Rect ring = Rect.fromCircle(center: center, radius: radius);
+    final double radius = 25.5 * unit;
 
-    final Paint ringPaint = Paint()
+    final Paint strokePaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = 6.4 * unit
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
-    // Start a little above the right edge and stop short of it, leaving the
-    // same top-right opening as the launcher icon.
-    final double start = -0.35;
-    final double sweep = math.pi * 5 / 3;
-    canvas.drawArc(ring, start, sweep, false, ringPaint);
+    // Open ring with the gap at the top-right.
+    final Rect ring = Rect.fromCircle(center: center, radius: radius);
+    canvas.drawArc(
+      ring,
+      -12 * math.pi / 180,
+      294 * math.pi / 180,
+      false,
+      strokePaint,
+    );
 
-    final double end = start + sweep;
-    final Offset dot = center +
-        Offset(math.cos(end) * radius, math.sin(end) * radius);
-    canvas.drawCircle(dot, stroke * 0.62, Paint()..color = color);
+    // Check mark whose long arm breaks through the ring's gap.
+    Offset point(double x, double y) =>
+        center + Offset((x - 54) * unit, (y - 54) * unit);
+    final Offset checkStart = point(38.5, 55);
+    final Offset checkElbow = point(48.5, 65.5);
+    final Offset checkTip = point(72, 37.5);
+    final Path check = Path()
+      ..moveTo(checkStart.dx, checkStart.dy)
+      ..lineTo(checkElbow.dx, checkElbow.dy)
+      ..lineTo(checkTip.dx, checkTip.dy);
+    canvas.drawPath(check, strokePaint);
   }
 
   @override

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/app_lock_provider.dart';
-import '../theme/app_colors.dart';
+import 'brand_mark.dart';
 import 'primary_button.dart';
 
 /// Full-screen lock shown above the Navigator.
@@ -30,21 +30,7 @@ class LockScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                    child: const Icon(
-                      Icons.lock_rounded,
-                      color: Colors.white,
-                      size: 38,
-                    ),
-                  ),
-                ),
+                const Center(child: BrandMark(size: 64)),
                 const SizedBox(height: 24),
                 Text(
                   'HabitFlow is locked',
