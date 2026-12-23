@@ -5,13 +5,16 @@ import '../../models/habit.dart';
 import '../../providers/habit_provider.dart';
 import '../../providers/connectivity_provider.dart';
 import '../../providers/reminder_coordinator.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_tokens.dart';
 import '../../utils/reminder_time.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/app_text_field.dart';
 import '../../widgets/category_selector.dart';
 import '../../widgets/confirm_delete_dialog.dart';
 import '../../widgets/day_picker.dart';
 import '../../widgets/primary_button.dart';
+import '../../widgets/section_header.dart';
 
 /// Creates a habit when [habit] is null, edits it otherwise.
 class HabitFormScreen extends StatefulWidget {
@@ -28,8 +31,7 @@ class HabitFormScreen extends StatefulWidget {
 class _HabitFormScreenState extends State<HabitFormScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _titleController = TextEditingController();
-  final TextEditingController _descriptionController =
-      TextEditingController();
+  final TextEditingController _descriptionController = TextEditingController();
 
   String _category = HabitCategories.defaultCategory;
   List<int> _selectedDays = <int>[1, 2, 3, 4, 5, 6, 7];
@@ -113,8 +115,7 @@ class _HabitFormScreenState extends State<HabitFormScreen> {
     });
 
     // A reminder is useless without permission, so ask right away.
-    final ReminderCoordinator coordinator = context
-        .read<ReminderCoordinator>();
+    final ReminderCoordinator coordinator = context.read<ReminderCoordinator>();
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final bool granted = await coordinator.ensurePermission();
     if (!mounted) {
@@ -189,7 +190,8 @@ class _HabitFormScreenState extends State<HabitFormScreen> {
             scheduledDays: _selectedDays,
             reminderTime: reminderTime,
             isActive: true,
-            createdAt: DateTime.now(), // placeholder: service writes the real one
+            createdAt:
+                DateTime.now(), // placeholder: service writes the real one
           );
 
     final bool ok = isEditing
@@ -244,103 +246,162 @@ class _HabitFormScreenState extends State<HabitFormScreen> {
   @override
   Widget build(BuildContext context) {
     final bool isSaving = context.watch<HabitProvider>().isSaving;
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    final TextStyle? sectionStyle = Theme.of(
-      context,
-    ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold);
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final String reminderLabel = _reminderEnabled
+        ? ReminderTime.display(
+            _reminderTime == null
+                ? null
+                : ReminderTime.format(
+                    _reminderTime!.hour,
+                    _reminderTime!.minute,
+                  ),
+          )
+        : 'No reminder';
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.isEditing ? 'Edit habit' : 'New habit'),
-      ),
+      backgroundColor: tokens.background,
+      appBar: AppBar(toolbarHeight: 48, leading: const BackButton()),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppTextField(
-                  controller: _titleController,
-                  label: 'Title',
-                  hint: 'e.g. Read 20 pages',
-                  textInputAction: TextInputAction.next,
-                  validator: Habit.validateTitle,
-                ),
-                const SizedBox(height: 24),
-                Text('Category', style: sectionStyle),
-                const SizedBox(height: 8),
-                CategorySelector(
-                  selected: _category,
-                  onChanged: (value) => setState(() => _category = value),
-                ),
-                const SizedBox(height: 24),
-                Text('Repeat on', style: sectionStyle),
-                const SizedBox(height: 8),
-                DayPicker(
-                  selectedDays: _selectedDays,
-                  activeColor: AppColors.categoryColor(_category),
-                  errorText: _saveAttempted
-                      ? Habit.validateDays(_selectedDays)
-                      : null,
-                  onChanged: (days) => setState(() => _selectedDays = days),
-                ),
-                const SizedBox(height: 24),
-                Text('Reminder', style: sectionStyle),
-                const SizedBox(height: 8),
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.alarm_rounded),
-                    title: const Text('Reminder time'),
-                    subtitle: Text(
-                      _reminderEnabled
-                          ? ReminderTime.display(
-                              _reminderTime == null
-                                  ? null
-                                  : ReminderTime.format(
-                                      _reminderTime!.hour,
-                                      _reminderTime!.minute,
-                                    ),
-                            )
-                          : 'No reminder',
-                    ),
-                    trailing: Switch(
-                      value: _reminderEnabled,
-                      onChanged: _toggleReminder,
-                    ),
-                    onTap: _reminderEnabled ? _pickReminderTime : null,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    Insets.screenH,
+                    Gap.x8,
+                    Insets.screenH,
+                    Gap.x24,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Large boxless title field, like a page heading.
+                      TextFormField(
+                        controller: _titleController,
+                        validator: Habit.validateTitle,
+                        textInputAction: TextInputAction.next,
+                        textCapitalization: TextCapitalization.sentences,
+                        maxLines: 2,
+                        style: textTheme.displayMedium,
+                        decoration: InputDecoration(
+                          hintText: 'Habit name',
+                          hintStyle: textTheme.displayMedium?.copyWith(
+                            color: tokens.inkFaint,
+                          ),
+                          filled: false,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          errorBorder: InputBorder.none,
+                          focusedErrorBorder: InputBorder.none,
+                        ),
+                      ),
+                      const SizedBox(height: Gap.x24),
+                      const SectionHeader('Category'),
+                      CategorySelector(
+                        selected: _category,
+                        onChanged: (value) => setState(() => _category = value),
+                      ),
+                      const SizedBox(height: Gap.x24),
+                      const SectionHeader('Repeat on'),
+                      DayPicker(
+                        selectedDays: _selectedDays,
+                        errorText: _saveAttempted
+                            ? Habit.validateDays(_selectedDays)
+                            : null,
+                        onChanged: (days) =>
+                            setState(() => _selectedDays = days),
+                      ),
+                      const SizedBox(height: Gap.x24),
+                      const SectionHeader('Reminder'),
+                      AppCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Gap.x16,
+                          vertical: Gap.x4,
+                        ),
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            Icons.alarm_rounded,
+                            color: tokens.inkMuted,
+                          ),
+                          title: Text(
+                            'Reminder time',
+                            style: textTheme.titleMedium,
+                          ),
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              reminderLabel,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: tokens.inkMuted,
+                              ),
+                            ),
+                          ),
+                          trailing: Switch(
+                            value: _reminderEnabled,
+                            onChanged: _toggleReminder,
+                          ),
+                          onTap: _reminderEnabled ? _pickReminderTime : null,
+                        ),
+                      ),
+                      const SizedBox(height: Gap.x24),
+                      AppTextField(
+                        controller: _descriptionController,
+                        label: 'Notes (optional)',
+                        maxLines: 3,
+                        validator: (value) {
+                          final String notes = value?.trim() ?? '';
+                          if (notes.length > 200) {
+                            return 'Notes must be 200 characters or fewer';
+                          }
+                          return null;
+                        },
+                      ),
+                      if (widget.isEditing) ...[
+                        const SizedBox(height: Gap.x16),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            onPressed: _delete,
+                            style: TextButton.styleFrom(
+                              foregroundColor: tokens.error,
+                              minimumSize: const Size(48, 48),
+                            ),
+                            child: const Text('Delete habit'),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: Gap.x16),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 24),
-                AppTextField(
-                  controller: _descriptionController,
-                  label: 'Notes (optional)',
-                  maxLines: 3,
-                  validator: (value) {
-                    final String notes = value?.trim() ?? '';
-                    if (notes.length > 200) {
-                      return 'Notes must be 200 characters or fewer';
-                    }
-                    return null;
-                  },
+              ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tokens.background,
+                  border: Border(top: BorderSide(color: tokens.border)),
                 ),
-                const SizedBox(height: 24),
-                PrimaryButton(
-                  label: widget.isEditing ? 'Save changes' : 'Save habit',
-                  isLoading: isSaving,
-                  onPressed: _save,
-                ),
-                if (widget.isEditing) ...[
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: _delete,
-                    style: TextButton.styleFrom(foregroundColor: colors.error),
-                    child: const Text('Delete habit'),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Insets.screenH,
+                    Gap.x12,
+                    Insets.screenH,
+                    Gap.x16,
                   ),
-                ],
-              ],
-            ),
+                  child: PrimaryButton(
+                    label: widget.isEditing ? 'Save changes' : 'Save habit',
+                    isLoading: isSaving,
+                    onPressed: _save,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

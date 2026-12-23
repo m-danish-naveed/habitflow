@@ -7,15 +7,19 @@ import '../../models/circle.dart';
 import '../../models/circle_member.dart';
 import '../../providers/chat_provider.dart';
 import '../../providers/circle_provider.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_tokens.dart';
 import '../../utils/date_keys.dart';
 import '../../utils/leaderboard.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/circle_code_card.dart';
 import '../../widgets/confirm_action_dialog.dart';
 import '../../widgets/fade_slide_in.dart';
 import '../../widgets/leaderboard_tile.dart';
 import '../../widgets/online_guard.dart';
 import '../../widgets/podium.dart';
+import '../../widgets/section_header.dart';
+import '../../widgets/user_avatar.dart';
 import 'chat_screen.dart';
 
 /// One circle's page: invite code, chat, leaderboard and member management.
@@ -60,8 +64,8 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
     final CircleProvider provider = context.watch<CircleProvider>();
     final ChatProvider chatProvider = context.watch<ChatProvider>();
     final User? user = context.watch<User?>();
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
     final Circle? circle = _findCircle(provider);
 
     // The owner deleted the circle, or removed this user while the page is open.
@@ -83,40 +87,88 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
     final bool isOwner = circle != null && circle.isOwner(user?.uid ?? '');
 
     return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              circle?.name ?? 'Circle',
-              style: textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            Text(
-              '${circle?.memberCount ?? 0} members',
-              style: textTheme.labelSmall?.copyWith(color: subtitleColor),
-            ),
-          ],
-        ),
-      ),
+      backgroundColor: tokens.background,
+      appBar: AppBar(toolbarHeight: 48, leading: const BackButton()),
       body: SafeArea(
         child: circle == null
-            ? const SizedBox.shrink()
+            ? (provider.isLoading
+                  ? ListView(
+                      padding: const EdgeInsets.all(Insets.screenH),
+                      children: [
+                        Container(
+                          height: 40,
+                          width: 160,
+                          decoration: BoxDecoration(
+                            color: tokens.surfaceMuted,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ],
+                    )
+                  : const SizedBox.shrink())
             : ListView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.fromLTRB(
+                  Insets.screenH,
+                  Gap.x8,
+                  Insets.screenH,
+                  Gap.x40,
+                ),
                 children: [
                   FadeSlideIn(
                     index: 0,
-                    child: CircleCodeCard(code: circle.id),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          circle.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.displayLarge,
+                        ),
+                        const SizedBox(height: Gap.x4),
+                        Text(
+                          '${circle.memberCount} members',
+                          style: textTheme.labelLarge?.copyWith(
+                            color: tokens.inkMuted,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: Gap.x20),
+                  FadeSlideIn(index: 1, child: CircleCodeCard(code: circle.id)),
+                  const SizedBox(height: Insets.listGap),
                   FadeSlideIn(
-                    index: 1,
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.tonalIcon(
-                        onPressed: () {
+                    index: 2,
+                    child: AppCard(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        leading: Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          color: tokens.inkMuted,
+                        ),
+                        title: Text(
+                          'Circle chat',
+                          style: textTheme.titleMedium,
+                        ),
+                        trailing: chatProvider.hasUnread(circle.id)
+                            ? Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  color: tokens.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              )
+                            : Icon(
+                                Icons.chevron_right_rounded,
+                                color: tokens.inkFaint,
+                              ),
+                        onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) => ChatScreen(
@@ -126,69 +178,54 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
                             ),
                           );
                         },
-                        icon: Badge(
-                          isLabelVisible: chatProvider.hasUnread(circle.id),
-                          child: const Icon(Icons.chat_bubble_rounded),
-                        ),
-                        label: const Text('Circle chat'),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: Insets.section),
                   FadeSlideIn(
-                    index: 2,
+                    index: 3,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          'Leaderboard',
-                          style: textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
+                        const SectionHeader('Leaderboard'),
                         _leaderboard(context, provider, user, today),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: Gap.x8),
                         Text(
                           "Streaks are reported by each member's phone and "
                           'may be a little out of date.',
                           style: textTheme.bodySmall?.copyWith(
-                            color: subtitleColor,
+                            color: tokens.inkMuted,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
                   if (isOwner) ...[
+                    const SizedBox(height: Insets.section),
                     FadeSlideIn(
-                      index: 3,
-                      child: _manageMembersCard(context, provider, circle),
+                      index: 4,
+                      child: _manageMembers(context, provider, circle),
                     ),
-                    const SizedBox(height: 24),
                   ],
+                  const SizedBox(height: Insets.section),
                   FadeSlideIn(
-                    index: 4,
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
+                    index: 5,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
                         onPressed: () =>
                             _confirmAndRun(context, provider, circle, isOwner),
+                        style: TextButton.styleFrom(
+                          foregroundColor: tokens.error,
+                          minimumSize: const Size(48, 48),
+                        ),
                         icon: Icon(
                           isOwner
                               ? Icons.delete_outline_rounded
                               : Icons.logout_rounded,
+                          size: 20,
                         ),
-                        label: Text(
-                          isOwner ? 'Delete circle' : 'Leave circle',
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Theme.of(context).colorScheme.error,
-                          minimumSize: const Size.fromHeight(52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
+                        label: Text(isOwner ? 'Delete circle' : 'Leave circle'),
                       ),
                     ),
                   ),
@@ -204,43 +241,43 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
     User? user,
     DateTime today,
   ) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     if (provider.membersLoading && provider.members.isEmpty) {
       return Container(
         height: 160,
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(24),
+          color: tokens.surfaceMuted,
+          borderRadius: BorderRadius.circular(Radii.card),
         ),
       );
     }
 
     if (provider.membersError != null) {
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             provider.membersError!,
-            textAlign: TextAlign.center,
-            style: textTheme.bodySmall?.copyWith(color: subtitleColor),
+            style: textTheme.bodySmall?.copyWith(color: tokens.inkMuted),
           ),
           TextButton(
             onPressed: provider.retry,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: Gap.x8),
+            ),
             child: const Text('Try again'),
           ),
         ],
       );
     }
 
-    final List<RankedMember> ranked = Leaderboard.rank(
-      provider.members,
-      today,
-    );
+    final List<RankedMember> ranked = Leaderboard.rank(provider.members, today);
     if (ranked.isEmpty) {
       return Text(
         'No members yet.',
-        style: textTheme.bodyMedium?.copyWith(color: subtitleColor),
+        style: textTheme.bodyMedium?.copyWith(color: tokens.inkMuted),
       );
     }
 
@@ -249,88 +286,98 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
 
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Podium(top: top, myUid: user?.uid),
-        if (rest.isNotEmpty) const SizedBox(height: 12),
-        for (final RankedMember entry in rest)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: LeaderboardTile(
-              entry: entry,
-              isMe: entry.member.uid == user?.uid,
+        AppCard(
+          padding: const EdgeInsets.fromLTRB(12, 20, 12, 16),
+          child: Podium(top: top, myUid: user?.uid),
+        ),
+        if (rest.isNotEmpty) ...[
+          const SizedBox(height: Gap.x12),
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(
+              children: [
+                for (int i = 0; i < rest.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  LeaderboardTile(
+                    entry: rest[i],
+                    isMe: rest[i].member.uid == user?.uid,
+                  ),
+                ],
+              ],
             ),
           ),
+        ],
       ],
     );
   }
 
-  Widget _manageMembersCard(
+  Widget _manageMembers(
     BuildContext context,
     CircleProvider provider,
     Circle circle,
   ) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
-    final ColorScheme colors = Theme.of(context).colorScheme;
 
     final List<CircleMember> others = provider.members
         .where((member) => member.uid != circle.ownerId)
         .toList();
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Manage members',
-              style: textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            if (others.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(
-                  'No other members yet.',
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: subtitleColor,
-                  ),
-                ),
-              )
-            else
-              for (final CircleMember member in others)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    backgroundColor: AppColors.primary,
-                    child: Text(
-                      member.displayName.isEmpty
-                          ? '?'
-                          : member.displayName[0].toUpperCase(),
-                      style: textTheme.labelLarge?.copyWith(
-                        color: colors.onPrimary,
-                        fontWeight: FontWeight.bold,
-                      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader('Manage members'),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: others.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(Gap.x16),
+                  child: Text(
+                    'No other members yet.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: tokens.inkMuted,
                     ),
                   ),
-                  title: Text(
-                    member.displayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: IconButton(
-                    tooltip: 'Remove from circle',
-                    icon: const Icon(Icons.person_remove_rounded),
-                    onPressed: () =>
-                        _confirmRemoveMember(context, provider, member),
-                  ),
+                )
+              : Column(
+                  children: [
+                    for (int i = 0; i < others.length; i++) ...[
+                      if (i > 0) const Divider(height: 1),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 2,
+                        ),
+                        leading: UserAvatar(
+                          name: others[i].displayName,
+                          size: 36,
+                        ),
+                        title: Text(
+                          others[i].displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleMedium,
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Remove from circle',
+                          icon: Icon(
+                            Icons.person_remove_rounded,
+                            color: tokens.inkMuted,
+                          ),
+                          onPressed: () => _confirmRemoveMember(
+                            context,
+                            provider,
+                            others[i],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-          ],
         ),
-      ),
+      ],
     );
   }
 
@@ -348,7 +395,8 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
     final bool confirmed = await confirmAction(
       context,
       title: 'Remove ${member.displayName}?',
-      message: 'They will leave the circle and will not be able to rejoin '
+      message:
+          'They will leave the circle and will not be able to rejoin '
           'with the code.',
       confirmLabel: 'Remove',
     );
@@ -426,7 +474,9 @@ class _CircleDetailScreenState extends State<CircleDetailScreen> {
     }
 
     messenger.showSnackBar(
-      SnackBar(content: Text(isOwner ? 'Circle deleted' : 'You left the circle')),
+      SnackBar(
+        content: Text(isOwner ? 'Circle deleted' : 'You left the circle'),
+      ),
     );
   }
 }

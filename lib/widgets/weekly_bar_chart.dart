@@ -1,11 +1,11 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
 import '../utils/date_keys.dart';
 import '../utils/weekly_stats.dart';
 
-/// Seven-day completion chart.
+/// Seven-day completion chart with thin rounded bars and faint tracks.
 /// The numbers come from WeeklyStats; this widget only draws them.
 class WeeklyBarChart extends StatelessWidget {
   const WeeklyBarChart({super.key, required this.days, required this.today});
@@ -25,12 +25,12 @@ class WeeklyBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme colors = theme.colorScheme;
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
     final DateTime todayDate = DateKeys.dateOnly(today);
 
     return SizedBox(
-      height: 200,
+      height: 176,
       child: BarChart(
         BarChartData(
           minY: 0,
@@ -39,8 +39,7 @@ class WeeklyBarChart extends StatelessWidget {
           barTouchData: BarTouchData(
             enabled: true,
             touchTooltipData: BarTouchTooltipData(
-              // fl_chart 1.x uses getTooltipColor.
-              getTooltipColor: (_) => colors.surfaceContainerHighest,
+              getTooltipColor: (_) => tokens.ink,
               getTooltipItem: (group, groupIndex, rod, rodIndex) {
                 final DayStat day = days[group.x];
                 final String text;
@@ -54,10 +53,8 @@ class WeeklyBarChart extends StatelessWidget {
 
                 return BarTooltipItem(
                   text,
-                  theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurface,
-                      ) ??
-                      TextStyle(color: colors.onSurface),
+                  textTheme.labelSmall?.copyWith(color: tokens.background) ??
+                      TextStyle(color: tokens.background),
                 );
               },
             ),
@@ -73,12 +70,19 @@ class WeeklyBarChart extends StatelessWidget {
               sideTitles: SideTitles(
                 showTitles: true,
                 interval: 50,
-                reservedSize: 34,
+                reservedSize: 30,
                 getTitlesWidget: (value, meta) {
-                  return Text(
-                    '${value.toInt()}%',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colors.onSurfaceVariant,
+                  if (value != 0 && value != 50 && value != 100) {
+                    return const SizedBox.shrink();
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Text(
+                      '${value.toInt()}',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: tokens.inkMuted,
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                   );
                 },
@@ -87,7 +91,7 @@ class WeeklyBarChart extends StatelessWidget {
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 28,
+                reservedSize: 26,
                 getTitlesWidget: (value, meta) {
                   final int index = value.toInt();
                   if (index < 0 || index >= days.length) {
@@ -96,16 +100,12 @@ class WeeklyBarChart extends StatelessWidget {
 
                   final bool isToday = days[index].date == todayDate;
                   return Padding(
-                    padding: const EdgeInsets.only(top: 6),
+                    padding: const EdgeInsets.only(top: 8),
                     child: Text(
                       _weekdayInitials[index],
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: isToday
-                            ? colors.primary
-                            : colors.onSurfaceVariant,
-                        fontWeight: isToday
-                            ? FontWeight.bold
-                            : FontWeight.normal,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: isToday ? tokens.primary : tokens.inkMuted,
+                        fontWeight: isToday ? FontWeight.w700 : FontWeight.w400,
                       ),
                     ),
                   );
@@ -122,7 +122,7 @@ class WeeklyBarChart extends StatelessWidget {
                 return const FlLine(color: Colors.transparent, strokeWidth: 0);
               }
               return FlLine(
-                color: colors.outlineVariant.withValues(alpha: 0.4),
+                color: tokens.border.withValues(alpha: 0.7),
                 strokeWidth: 1,
               );
             },
@@ -132,24 +132,27 @@ class WeeklyBarChart extends StatelessWidget {
             final DayStat day = days[index];
             // Future and unscheduled days show only the faint track.
             final double value = day.isFuture ? 0 : (day.rate ?? 0) * 100;
+            final bool isToday = day.date == todayDate;
             final Color barColor = day.rate == 1.0
-                ? AppColors.success
-                : colors.primary;
+                ? tokens.success
+                : isToday
+                ? tokens.primary
+                : tokens.primary.withValues(alpha: 0.6);
 
             return BarChartGroupData(
               x: index,
               barRods: <BarChartRodData>[
                 BarChartRodData(
                   toY: value,
-                  width: 18,
+                  width: 14,
                   color: barColor,
                   borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(8),
+                    top: Radius.circular(7),
                   ),
                   backDrawRodData: BackgroundBarChartRodData(
                     show: true,
                     toY: 100,
-                    color: colors.onSurface.withValues(alpha: 0.06),
+                    color: tokens.surfaceMuted,
                   ),
                 ),
               ],

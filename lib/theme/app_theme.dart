@@ -204,6 +204,9 @@ class AppTheme {
         ),
         labelStyle: GoogleFonts.dmSans(color: tokens.inkMuted),
         hintStyle: GoogleFonts.dmSans(color: tokens.inkFaint),
+        prefixIconColor: tokens.inkMuted,
+        suffixIconColor: tokens.inkMuted,
+        errorStyle: GoogleFonts.dmSans(color: tokens.error),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(Radii.input),
           borderSide: BorderSide(color: tokens.border),
@@ -231,6 +234,7 @@ class AppTheme {
         backgroundColor: tokens.surface,
         selectedColor: tokens.primarySoft,
         checkmarkColor: tokens.onPrimarySoft,
+        showCheckmark: false,
         side: BorderSide(color: tokens.border),
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(
@@ -366,6 +370,7 @@ class AppTheme {
         modalElevation: 0,
         showDragHandle: true,
         dragHandleColor: tokens.border,
+        dragHandleSize: const Size(40, 4),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(Radii.sheet),

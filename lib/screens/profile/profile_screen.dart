@@ -7,16 +7,19 @@ import '../../providers/app_lock_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/theme_provider.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_tokens.dart';
 import '../../utils/lock_timeout.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/edit_name_sheet.dart';
 import '../../widgets/online_guard.dart';
+import '../../widgets/user_avatar.dart';
 import 'about_screen.dart';
 import 'appearance_screen.dart';
 import 'notifications_screen.dart';
 import 'security_screen.dart';
 
-/// Profile tab: account card, settings rows and log out.
+/// Profile tab: identity header, one grouped settings list and log out.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -26,107 +29,78 @@ class ProfileScreen extends StatelessWidget {
     final ProfileProvider profileProvider = context.watch<ProfileProvider>();
     final ThemeProvider themeProvider = context.watch<ThemeProvider>();
     final AppLockProvider appLock = context.watch<AppLockProvider>();
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     final String name = profileProvider.displayName(user).trim();
     final String displayName = name.isEmpty ? 'HabitFlow user' : name;
-    final String initial = displayName[0].toUpperCase();
     final String themeLabel = themeProvider.mode == ThemeMode.light
         ? 'Light'
         : 'System';
 
     return Scaffold(
+      backgroundColor: tokens.background,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(
+            Insets.screenH,
+            Gap.x20,
+            Insets.screenH,
+            Gap.x40,
+          ),
           children: [
-            Text(
-              'Profile',
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 36,
-                      backgroundColor: AppColors.primary,
-                      child: Text(
-                        initial,
-                        style: textTheme.headlineSmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onPrimary,
-                          fontWeight: FontWeight.bold,
+            Row(
+              children: [
+                UserAvatar(name: displayName, size: 72),
+                const SizedBox(width: Gap.x16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        displayName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.headlineMedium,
+                      ),
+                      const SizedBox(height: Gap.x4),
+                      Text(
+                        user?.email ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: tokens.inkMuted,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            displayName,
-                            style: textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            user?.email ?? '',
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: subtitleColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Edit name',
-                      icon: const Icon(Icons.edit_rounded),
-                      onPressed: () {
-                        if (!requireOnline(context, 'change your name')) {
-                          return;
-                        }
-                        showEditNameSheet(context);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Card(
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: const Icon(Icons.lock_rounded),
-                    title: const Text('Security'),
-                    subtitle: Text(
-                      appLock.enabled
-                          ? 'App lock on \u00b7 ${appLock.timeout.label}'
-                          : 'App lock off',
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const SecurityScreen(),
-                        ),
-                      );
-                    },
+                    ],
                   ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.brightness_6_rounded),
-                    title: const Text('Appearance'),
-                    subtitle: Text(themeLabel),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                ),
+                IconButton(
+                  tooltip: 'Edit name',
+                  icon: const Icon(Icons.edit_outlined),
+                  style: IconButton.styleFrom(
+                    foregroundColor: tokens.inkMuted,
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: () {
+                    if (!requireOnline(context, 'change your name')) {
+                      return;
+                    }
+                    showEditNameSheet(context);
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: Insets.section),
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _SectionLabel('Appearance'),
+                  _SettingsRow(
+                    title: 'Appearance',
+                    subtitle: themeLabel,
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -136,11 +110,25 @@ class ProfileScreen extends StatelessWidget {
                     },
                   ),
                   const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.notifications_rounded),
-                    title: const Text('Notifications'),
-                    subtitle: const Text('Reminders and permissions'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                  const _SectionLabel('Security'),
+                  _SettingsRow(
+                    title: 'Security',
+                    subtitle: appLock.enabled
+                        ? 'App lock on \u00b7 ${appLock.timeout.label}'
+                        : 'App lock off',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SecurityScreen(),
+                        ),
+                      );
+                    },
+                  ),
+                  const Divider(height: 1),
+                  const _SectionLabel('Reminders'),
+                  _SettingsRow(
+                    title: 'Notifications',
+                    subtitle: 'Reminders and permissions',
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -150,10 +138,9 @@ class ProfileScreen extends StatelessWidget {
                     },
                   ),
                   const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(Icons.info_outline_rounded),
-                    title: const Text('About'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
+                  const _SectionLabel('About'),
+                  _SettingsRow(
+                    title: 'About',
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute<void>(
@@ -165,23 +152,76 @@ class ProfileScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
-            OutlinedButton.icon(
-              onPressed: () => context.read<AuthProvider>().logout(),
-              icon: const Icon(Icons.logout_rounded),
-              label: const Text('Log out'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error,
-                minimumSize: const Size.fromHeight(52),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+            const SizedBox(height: Gap.x16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => context.read<AuthProvider>().logout(),
+                style: TextButton.styleFrom(
+                  foregroundColor: tokens.error,
+                  minimumSize: const Size(48, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: Gap.x8),
                 ),
+                icon: const Icon(Icons.logout_rounded, size: 20),
+                label: const Text('Log out'),
               ),
             ),
-            const SizedBox(height: 16),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.x16, Gap.x16, Gap.x16, Gap.x4),
+      child: Text(
+        label,
+        style: textTheme.labelSmall?.copyWith(color: tokens.inkMuted),
+      ),
+    );
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({required this.title, required this.onTap, this.subtitle});
+
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: Gap.x16,
+        vertical: 2,
+      ),
+      title: Text(title, style: textTheme.titleMedium),
+      subtitle: subtitle == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                subtitle!,
+                style: textTheme.bodyMedium?.copyWith(color: tokens.inkMuted),
+              ),
+            ),
+      trailing: Icon(Icons.chevron_right_rounded, color: tokens.inkFaint),
+      onTap: onTap,
     );
   }
 }

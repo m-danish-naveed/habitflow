@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/chat_provider.dart';
+import '../../theme/app_tokens.dart';
 import '../../widgets/connectivity_banner.dart';
 import '../circles/circle_screen.dart';
 import '../profile/profile_screen.dart';
@@ -29,6 +30,15 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final bool anyUnread = context.watch<ChatProvider>().anyUnread;
+    final AppTokens tokens = context.tokens;
+
+    Widget unreadIcon(IconData icon) {
+      return Badge(
+        isLabelVisible: anyUnread,
+        backgroundColor: tokens.primary,
+        child: Icon(icon),
+      );
+    }
 
     return Scaffold(
       // IndexedStack keeps each tab's scroll position and state alive.
@@ -39,39 +49,39 @@ class _MainShellState extends State<MainShell> {
         mainAxisSize: MainAxisSize.min,
         children: [
           const ConnectivityBanner(),
-          NavigationBar(
-            selectedIndex: _index,
-            onDestinationSelected: (index) {
-              setState(() => _index = index);
-            },
-            destinations: <Widget>[
-              const NavigationDestination(
-                icon: Icon(Icons.today_outlined),
-                selectedIcon: Icon(Icons.today_rounded),
-                label: 'Today',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.bar_chart_outlined),
-                selectedIcon: Icon(Icons.bar_chart_rounded),
-                label: 'Progress',
-              ),
-              NavigationDestination(
-                icon: Badge(
-                  isLabelVisible: anyUnread,
-                  child: const Icon(Icons.groups_outlined),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: tokens.background,
+              border: Border(top: BorderSide(color: tokens.border)),
+            ),
+            child: NavigationBar(
+              selectedIndex: _index,
+              onDestinationSelected: (index) {
+                setState(() => _index = index);
+              },
+              destinations: <Widget>[
+                const NavigationDestination(
+                  icon: Icon(Icons.today_outlined),
+                  selectedIcon: Icon(Icons.today_rounded),
+                  label: 'Today',
                 ),
-                selectedIcon: Badge(
-                  isLabelVisible: anyUnread,
-                  child: const Icon(Icons.groups_rounded),
+                const NavigationDestination(
+                  icon: Icon(Icons.bar_chart_outlined),
+                  selectedIcon: Icon(Icons.bar_chart_rounded),
+                  label: 'Progress',
                 ),
-                label: 'Circle',
-              ),
-              const NavigationDestination(
-                icon: Icon(Icons.person_outline),
-                selectedIcon: Icon(Icons.person_rounded),
-                label: 'Profile',
-              ),
-            ],
+                NavigationDestination(
+                  icon: unreadIcon(Icons.groups_outlined),
+                  selectedIcon: unreadIcon(Icons.groups_rounded),
+                  label: 'Circle',
+                ),
+                const NavigationDestination(
+                  icon: Icon(Icons.person_outline),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: 'Profile',
+                ),
+              ],
+            ),
           ),
         ],
       ),

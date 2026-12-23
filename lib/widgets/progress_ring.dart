@@ -1,6 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-/// A circular progress indicator with text in the middle.
+import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
+
+/// Circular progress with a large Fraunces value centred inside the ring.
 class ProgressRing extends StatelessWidget {
   const ProgressRing({
     super.key,
@@ -17,13 +22,27 @@ class ProgressRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
-    final Color ringColor = color ?? colors.primary;
+    final AppTokens tokens = context.tokens;
     final double target = progress.clamp(0.0, 1.0).toDouble();
+    final bool complete = target >= 1.0;
+    final Color ringColor = complete
+        ? tokens.success
+        : (color ?? tokens.primary);
+    final bool reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final TextStyle? valueStyle = Theme.of(context).textTheme.headlineMedium
+        ?.copyWith(
+          fontSize: size * 0.26,
+          height: 1,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.5,
+          color: complete ? tokens.success : tokens.ink,
+        );
 
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: target),
-      duration: const Duration(milliseconds: 600),
+      duration: reducedMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 600),
       curve: Curves.easeOutCubic,
       builder: (context, value, child) {
         return SizedBox(
@@ -32,22 +51,25 @@ class ProgressRing extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              // Track: a full ring in a very light shade of the text color.
-              CircularProgressIndicator(
-                value: 1,
-                strokeWidth: 10,
-                color: colors.onSurface.withValues(alpha: 0.08),
+              CustomPaint(
+                size: Size.square(size),
+                painter: _RingPainter(
+                  progress: value,
+                  color: ringColor,
+                  trackColor: tokens.surfaceMuted,
+                ),
               ),
-              CircularProgressIndicator(
-                value: value,
-                strokeWidth: 10,
-                strokeCap: StrokeCap.round,
-                color: ringColor,
-              ),
-              Text(
-                centerText,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+              // The padding keeps at least 12 px of clear space inside the
+              // ring while FittedBox stops long values from touching it.
+              Padding(
+                padding: EdgeInsets.all(size * 0.23),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    centerText,
+                    maxLines: 1,
+                    style: AppTheme.tabular(valueStyle ?? const TextStyle()),
+                  ),
                 ),
               ),
             ],
@@ -55,5 +77,50 @@ class ProgressRing extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+class _RingPainter extends CustomPainter {
+  const _RingPainter({
+    required this.progress,
+    required this.color,
+    required this.trackColor,
+  });
+
+  final double progress;
+  final Color color;
+  final Color trackColor;
+
+  static const double _stroke = 10;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Offset center = Offset(size.width / 2, size.height / 2);
+    final double radius = (math.min(size.width, size.height) - _stroke) / 2;
+    final Rect rect = Rect.fromCircle(center: center, radius: radius);
+
+    final Paint trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _stroke;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    if (progress <= 0) {
+      return;
+    }
+
+    final Paint barPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * progress, false, barPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.color != color ||
+        oldDelegate.trackColor != trackColor;
   }
 }

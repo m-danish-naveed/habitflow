@@ -13,6 +13,10 @@ Future<bool> confirmAction(
       final ColorScheme colors = Theme.of(dialogContext).colorScheme;
 
       return AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+        contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         title: Text(title),
         content: Text(message),
         actions: [

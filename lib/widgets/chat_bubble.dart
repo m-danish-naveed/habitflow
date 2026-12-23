@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../models/chat_message.dart';
+import '../theme/app_tokens.dart';
 import '../utils/chat_date_label.dart';
 import '../utils/chat_grouping.dart';
 
-/// One chat message bubble.
+/// One chat message bubble: radius 18, mine in terracotta, others muted.
 class ChatBubble extends StatelessWidget {
   const ChatBubble({super.key, required this.info, this.onLongPress});
 
@@ -13,45 +14,39 @@ class ChatBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme colors = theme.colorScheme;
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
     final ChatMessage message = info.message;
 
     final Color bubbleColor = info.isMine
-        ? colors.primary
-        : colors.surfaceContainerHighest;
-    final Color textColor = info.isMine ? colors.onPrimary : colors.onSurface;
-
-    // The corner nearest the sender is squared off.
-    final BorderRadius radius = BorderRadius.only(
-      topLeft: Radius.circular(info.isMine ? 18 : 4),
-      topRight: Radius.circular(info.isMine ? 4 : 18),
-      bottomLeft: const Radius.circular(18),
-      bottomRight: const Radius.circular(18),
-    );
+        ? tokens.primary
+        : tokens.surfaceMuted;
+    final Color textColor = info.isMine ? tokens.onPrimary : tokens.ink;
+    final Color timeColor = textColor.withValues(alpha: 0.72);
+    final Color senderColor = info.isMine ? tokens.onPrimary : tokens.primary;
 
     final Widget bubble = Container(
       constraints: BoxConstraints(
         maxWidth: MediaQuery.sizeOf(context).width * 0.78,
       ),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: bubbleColor, borderRadius: radius),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      decoration: BoxDecoration(
+        color: bubbleColor,
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (info.showSenderName) ...[
             Text(
               message.senderName,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.bold,
-              ),
+              style: textTheme.labelSmall?.copyWith(color: senderColor),
             ),
             const SizedBox(height: 2),
           ],
           Text(
             message.text,
-            style: theme.textTheme.bodyLarge?.copyWith(color: textColor),
+            style: textTheme.bodyLarge?.copyWith(color: textColor),
           ),
           const SizedBox(height: 4),
           Row(
@@ -59,17 +54,14 @@ class ChatBubble extends StatelessWidget {
             children: [
               Text(
                 ChatDateLabel.time(message.createdAt),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: textColor.withValues(alpha: 0.7),
+                style: textTheme.labelSmall?.copyWith(
+                  color: timeColor,
+                  fontWeight: FontWeight.w400,
                 ),
               ),
               if (message.isPending) ...[
                 const SizedBox(width: 4),
-                Icon(
-                  Icons.schedule_rounded,
-                  size: 12,
-                  color: textColor.withValues(alpha: 0.7),
-                ),
+                Icon(Icons.schedule_rounded, size: 12, color: timeColor),
               ],
             ],
           ),
@@ -78,14 +70,12 @@ class ChatBubble extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         mainAxisAlignment: info.isMine
             ? MainAxisAlignment.end
             : MainAxisAlignment.start,
-        children: [
-          GestureDetector(onLongPress: onLongPress, child: bubble),
-        ],
+        children: [GestureDetector(onLongPress: onLongPress, child: bubble)],
       ),
     );
   }

@@ -12,6 +12,10 @@ Future<bool> confirmDeleteHabit(BuildContext context, String habitTitle) async {
       final ColorScheme colors = Theme.of(dialogContext).colorScheme;
 
       return AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+        contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
         title: const Text('Delete habit?'),
         content: Text(
           '"$habitTitle" and its history will be permanently deleted.',
@@ -54,7 +58,8 @@ Future<bool> confirmAndDeleteHabit(BuildContext context, Habit habit) async {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          habitProvider.actionError ?? 'Something went wrong. Please try again.',
+          habitProvider.actionError ??
+              'Something went wrong. Please try again.',
         ),
       ),
     );
