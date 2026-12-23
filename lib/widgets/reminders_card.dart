@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../services/notification_service.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_tokens.dart';
+import 'app_card.dart';
 import 'primary_button.dart';
 
 /// Reminder status, permission prompt and test buttons.
-/// Expanded into full settings in a later phase.
 class RemindersCard extends StatefulWidget {
   const RemindersCard({super.key});
 
@@ -86,82 +86,84 @@ class _RemindersCardState extends State<RemindersCard>
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Reminders',
-              style: textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+    return AppCard(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Reminders', style: textTheme.titleLarge),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: tokens.surfaceMuted,
+              borderRadius: BorderRadius.circular(14),
             ),
-            const SizedBox(height: 16),
-            Row(
+            child: Row(
               children: [
                 Icon(
                   _notificationsEnabled
                       ? Icons.notifications_active_rounded
                       : Icons.notifications_off_rounded,
                   color: _notificationsEnabled
-                      ? AppColors.success
-                      : AppColors.error,
+                      ? tokens.success
+                      : tokens.inkMuted,
+                  size: 22,
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  _notificationsEnabled
-                      ? 'Notifications are on'
-                      : 'Notifications are off',
-                  style: textTheme.bodyMedium,
-                ),
-              ],
-            ),
-            if (!_notificationsEnabled) ...[
-              const SizedBox(height: 16),
-              PrimaryButton(
-                label: 'Enable notifications',
-                onPressed: _enableNotifications,
-              ),
-              if (_permissionDenied) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'If no permission window appears, open your '
-                  'phone Settings > Apps > HabitFlow > '
-                  'Notifications and turn them on.',
-                  style: textTheme.bodySmall?.copyWith(color: subtitleColor),
-                ),
-              ],
-            ],
-            const SizedBox(height: 16),
-            // Helps verify the schedule; becomes a Phase 6 setting.
-            Row(
-              children: [
                 Expanded(
                   child: Text(
-                    'Scheduled reminders: $_pendingCount',
+                    _notificationsEnabled
+                        ? 'Notifications are on'
+                        : 'Notifications are off',
                     style: textTheme.bodyMedium,
                   ),
                 ),
-                TextButton(
-                  onPressed: _refreshPendingCount,
-                  child: const Text('Refresh'),
-                ),
               ],
             ),
-            const SizedBox(height: 12),
-            Text(
-              'If reminders do not arrive on your phone, allow '
-              'auto-start and set battery usage for HabitFlow to '
-              'unrestricted in your phone settings.',
-              style: textTheme.bodySmall?.copyWith(color: subtitleColor),
+          ),
+          if (!_notificationsEnabled) ...[
+            const SizedBox(height: 16),
+            PrimaryButton(
+              label: 'Enable notifications',
+              onPressed: _enableNotifications,
             ),
+            if (_permissionDenied) ...[
+              const SizedBox(height: 10),
+              Text(
+                'If no permission window appears, open your '
+                'phone Settings > Apps > HabitFlow > '
+                'Notifications and turn them on.',
+                style: textTheme.bodySmall?.copyWith(color: tokens.inkMuted),
+              ),
+            ],
           ],
-        ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Scheduled reminders: $_pendingCount',
+                  style: textTheme.bodyMedium,
+                ),
+              ),
+              TextButton(
+                onPressed: _refreshPendingCount,
+                child: const Text('Refresh'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'If reminders do not arrive on your phone, allow '
+            'auto-start and set battery usage for HabitFlow to '
+            'unrestricted in your phone settings.',
+            style: textTheme.bodySmall?.copyWith(color: tokens.inkMuted),
+          ),
+        ],
       ),
     );
   }

@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_tokens.dart';
+import '../../widgets/illustrations.dart';
 import '../../widgets/primary_button.dart';
 
 /// Simple data holder for the three intro pages.
 class _OnboardingPageData {
   const _OnboardingPageData({
-    required this.icon,
+    required this.variant,
     required this.title,
     required this.text,
   });
 
-  final IconData icon;
+  final int variant;
   final String title;
   final String text;
 }
@@ -29,19 +31,19 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   static const List<_OnboardingPageData> _pages = <_OnboardingPageData>[
     _OnboardingPageData(
-      icon: Icons.check_circle_rounded,
+      variant: 0,
       title: 'Build habits that stick',
-      text: 'Create daily habits and tick them off in one tap.',
+      text: 'Small daily actions, tracked in one calm place.',
     ),
     _OnboardingPageData(
-      icon: Icons.local_fire_department_rounded,
+      variant: 1,
       title: 'Keep your streak alive',
-      text: 'Watch your streak grow and see your best run.',
+      text: 'See your progress grow, one day at a time.',
     ),
     _OnboardingPageData(
-      icon: Icons.groups_rounded,
-      title: 'Stay motivated together',
-      text: 'Join a circle with friends and climb the leaderboard.',
+      variant: 2,
+      title: 'Habits are easier with company',
+      text: 'Share a circle and climb the leaderboard together.',
     ),
   ];
 
@@ -64,20 +66,37 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
     _pageController.nextPage(
       duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
+      curve: Curves.easeOutCubic,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Scaffold(
+      backgroundColor: tokens.background,
       body: SafeArea(
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Pages take the free space, controls stay pinned below.
+            // Skip stays in the top-right corner, like a magazine page.
+            SizedBox(
+              height: 48,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: Gap.x12),
+                  child: _isLastPage
+                      ? null
+                      : TextButton(
+                          onPressed: widget.onFinished,
+                          child: const Text('Skip'),
+                        ),
+                ),
+              ),
+            ),
             Expanded(
               child: PageView.builder(
                 controller: _pageController,
@@ -87,84 +106,74 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 },
                 itemBuilder: (context, index) {
                   final _OnboardingPageData page = _pages[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 120,
-                          height: 120,
-                          decoration: BoxDecoration(
-                            color: AppColors.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(36),
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Insets.screenH,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
                           ),
-                          child: Icon(
-                            page.icon,
-                            color: AppColors.primary,
-                            size: 56,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              OnboardingIllustration(variant: page.variant),
+                              const SizedBox(height: Gap.x32),
+                              Text(page.title, style: textTheme.headlineMedium),
+                              const SizedBox(height: Gap.x12),
+                              Text(
+                                page.text,
+                                style: textTheme.bodyLarge?.copyWith(
+                                  color: tokens.inkMuted,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 32),
-                        Text(
-                          page.title,
-                          textAlign: TextAlign.center,
-                          style: textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          page.text,
-                          textAlign: TextAlign.center,
-                          style: textTheme.bodyLarge?.copyWith(
-                            color: subtitleColor,
-                          ),
-                        ),
-                      ],
-                    ),
+                      );
+                    },
                   );
                 },
               ),
             ),
-            // Dot indicators: the active one is wider and fully colored.
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List<Widget>.generate(_pages.length, (index) {
-                final bool active = index == _currentPage;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: active ? 24 : 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: active
-                        ? AppColors.primary
-                        : AppColors.primary.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: 24),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: PrimaryButton(
-                label: _isLastPage ? 'Get started' : 'Next',
-                onPressed: _next,
+              padding: const EdgeInsets.fromLTRB(
+                Insets.screenH,
+                Gap.x16,
+                Insets.screenH,
+                Gap.x24,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Progress dots sit bottom-left, matching the copy column.
+                  Row(
+                    children: List<Widget>.generate(_pages.length, (index) {
+                      final bool active = index == _currentPage;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 250),
+                        curve: Curves.easeOutCubic,
+                        margin: const EdgeInsets.only(right: Gap.x8),
+                        width: active ? 24 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: active ? tokens.primary : tokens.border,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: Gap.x20),
+                  PrimaryButton(
+                    label: _isLastPage ? 'Get started' : 'Next',
+                    onPressed: _next,
+                  ),
+                ],
               ),
             ),
-            // Skip is hidden on the last page; the box keeps the layout steady.
-            SizedBox(
-              height: 48,
-              child: _isLastPage
-                  ? null
-                  : TextButton(
-                      onPressed: widget.onFinished,
-                      child: const Text('Skip'),
-                    ),
-            ),
-            const SizedBox(height: 8),
           ],
         ),
       ),

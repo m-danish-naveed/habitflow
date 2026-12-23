@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/app_lock_provider.dart';
+import '../theme/app_spacing.dart';
+import '../theme/app_tokens.dart';
 import 'brand_mark.dart';
 import 'primary_button.dart';
 
@@ -16,48 +18,35 @@ class LockScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLockProvider lock = context.watch<AppLockProvider>();
-    final ThemeData theme = Theme.of(context);
-    final TextTheme textTheme = theme.textTheme;
-    final Color subtitleColor = theme.colorScheme.onSurfaceVariant;
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: tokens.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(Insets.screenH),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Center(child: BrandMark(size: 64)),
-                const SizedBox(height: 24),
+                const SizedBox(height: Gap.x32),
                 Text(
                   'HabitFlow is locked',
                   textAlign: TextAlign.center,
-                  style: textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Unlock to continue',
-                  textAlign: TextAlign.center,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: subtitleColor,
-                  ),
+                  style: textTheme.headlineMedium,
                 ),
                 if (lock.message != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: Gap.x12),
                   Text(
                     lock.message!,
                     textAlign: TextAlign.center,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.error,
-                    ),
+                    style: textTheme.bodyMedium?.copyWith(color: tokens.error),
                   ),
                 ],
-                const SizedBox(height: 24),
+                const SizedBox(height: Gap.x32),
                 PrimaryButton(
                   label: 'Unlock',
                   icon: Icons.fingerprint_rounded,

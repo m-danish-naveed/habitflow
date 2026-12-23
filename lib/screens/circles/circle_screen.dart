@@ -6,8 +6,13 @@ import '../../providers/chat_provider.dart';
 import '../../providers/circle_provider.dart';
 import '../../providers/circle_stats_coordinator.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_tokens.dart';
+import '../../utils/avatar_colors.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/circle_sheets.dart';
 import '../../widgets/fade_slide_in.dart';
+import '../../widgets/illustrations.dart';
 import '../../widgets/online_guard.dart';
 import '../../widgets/primary_button.dart';
 import 'circle_detail_screen.dart';
@@ -46,20 +51,22 @@ class _CircleScreenState extends State<CircleScreen>
   Widget build(BuildContext context) {
     final CircleProvider provider = context.watch<CircleProvider>();
     final ChatProvider chatProvider = context.watch<ChatProvider>();
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
+      backgroundColor: tokens.background,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(
+            Insets.screenH,
+            Gap.x20,
+            Insets.screenH,
+            Gap.x40,
+          ),
           children: [
-            Text(
-              'Circle',
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
+            Text('Circle', style: textTheme.headlineMedium),
+            const SizedBox(height: Gap.x20),
             ..._buildBody(context, provider, chatProvider),
           ],
         ),
@@ -72,66 +79,59 @@ class _CircleScreenState extends State<CircleScreen>
     CircleProvider provider,
     ChatProvider chatProvider,
   ) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     if (provider.isLoading && provider.circles.isEmpty) {
       return <Widget>[
         _placeholder(context, 120),
-        const SizedBox(height: 16),
-        _placeholder(context, 220),
+        const SizedBox(height: Gap.x16),
+        _placeholder(context, 180),
       ];
     }
 
     if (provider.errorMessage != null && provider.circles.isEmpty) {
       return <Widget>[
-        const SizedBox(height: 32),
-        Icon(Icons.cloud_off_rounded, size: 40, color: subtitleColor),
-        const SizedBox(height: 12),
-        Text(
-          provider.errorMessage!,
-          textAlign: TextAlign.center,
-          style: textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 12),
-        TextButton(
-          onPressed: provider.retry,
-          child: const Text('Try again'),
+        const SizedBox(height: Gap.x16),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.cloud_off_rounded, size: 28, color: tokens.inkMuted),
+              const SizedBox(height: Gap.x12),
+              Text(provider.errorMessage!, style: textTheme.bodyMedium),
+              const SizedBox(height: Gap.x4),
+              TextButton(
+                onPressed: provider.retry,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: Gap.x8),
+                ),
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
         ),
       ];
     }
 
     if (provider.circles.isEmpty) {
       return <Widget>[
-        const SizedBox(height: 48),
-        Center(
-          child: Container(
-            width: 96,
-            height: 96,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: const Icon(
-              Icons.groups_rounded,
-              color: AppColors.primary,
-              size: 44,
-            ),
-          ),
+        const SizedBox(height: Gap.x16),
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: OnboardingIllustration(variant: 2, size: 132),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: Gap.x24),
         Text(
-          'Stay motivated together',
-          textAlign: TextAlign.center,
-          style: textTheme.titleLarge,
+          'Habits are easier with company.',
+          style: textTheme.headlineMedium,
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Gap.x8),
         Text(
           "Create a private circle and share its code, or join a friend's circle.",
-          textAlign: TextAlign.center,
-          style: textTheme.bodyMedium?.copyWith(color: subtitleColor),
+          style: textTheme.bodyLarge?.copyWith(color: tokens.inkMuted),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: Gap.x24),
         PrimaryButton(
           label: 'Create a circle',
           onPressed: () {
@@ -141,7 +141,7 @@ class _CircleScreenState extends State<CircleScreen>
             showCreateCircleSheet(context);
           },
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Gap.x12),
         OutlinedButton(
           onPressed: () {
             if (!requireOnline(context, 'join a circle')) {
@@ -173,7 +173,7 @@ class _CircleScreenState extends State<CircleScreen>
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: Gap.x8),
           Expanded(
             child: OutlinedButton.icon(
               onPressed: () {
@@ -192,21 +192,21 @@ class _CircleScreenState extends State<CircleScreen>
           ),
         ],
       ),
-      const SizedBox(height: 16),
-      FadeSlideIn(
-        index: 0,
-        child: Card(
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              for (int i = 0; i < provider.circles.length; i++) ...[
-                if (i > 0) const Divider(height: 1),
-                _circleTile(context, provider, chatProvider, provider.circles[i]),
-              ],
-            ],
+      const SizedBox(height: Gap.x16),
+      for (int i = 0; i < provider.circles.length; i++) ...[
+        FadeSlideIn(
+          index: i,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: Insets.listGap),
+            child: _circleTile(
+              context,
+              provider,
+              chatProvider,
+              provider.circles[i],
+            ),
           ),
         ),
-      ),
+      ],
     ];
   }
 
@@ -216,10 +216,12 @@ class _CircleScreenState extends State<CircleScreen>
     ChatProvider chatProvider,
     Circle circle,
   ) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool unread = chatProvider.hasUnread(circle.id);
 
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+    return AppCard(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       onTap: () {
         provider.selectCircle(circle.id);
         Navigator.of(context).push(
@@ -228,42 +230,113 @@ class _CircleScreenState extends State<CircleScreen>
           ),
         );
       },
-      leading: CircleAvatar(
-        backgroundColor: AppColors.primary,
-        child: Text(
-          circle.name.isEmpty ? '?' : circle.name[0].toUpperCase(),
-          style: textTheme.labelLarge?.copyWith(
-            color: Theme.of(context).colorScheme.onPrimary,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-      title: Text(
-        circle.name,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Text('${circle.memberCount} of ${Circle.maxMembers} members'),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          Badge(
-            isLabelVisible: chatProvider.hasUnread(circle.id),
-            child: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-          ),
+          _CircleAvatarStack(memberIds: circle.memberIds, size: 40),
           const SizedBox(width: 12),
-          const Icon(Icons.chevron_right_rounded),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  circle.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${circle.memberCount} of ${Circle.maxMembers} members',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: tokens.inkMuted,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (unread)
+            Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                color: tokens.primary,
+                shape: BoxShape.circle,
+              ),
+            )
+          else
+            Icon(Icons.chevron_right_rounded, color: tokens.inkFaint),
         ],
       ),
     );
   }
 
   Widget _placeholder(BuildContext context, double height) {
+    final AppTokens tokens = context.tokens;
     return Container(
       height: height,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(24),
+        color: tokens.surfaceMuted,
+        borderRadius: BorderRadius.circular(Radii.card),
+      ),
+    );
+  }
+}
+
+/// Three overlapping member discs built from stable avatar colours.
+class _CircleAvatarStack extends StatelessWidget {
+  const _CircleAvatarStack({required this.memberIds, required this.size});
+
+  final List<String> memberIds;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTokens tokens = context.tokens;
+    final List<String> ids = memberIds.take(3).toList();
+    if (ids.isEmpty) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: tokens.surfaceMuted,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(
+          Icons.person_rounded,
+          size: size * 0.55,
+          color: tokens.inkMuted,
+        ),
+      );
+    }
+
+    final double step = size * 0.58;
+    final double width = size + step * (ids.length - 1);
+    return SizedBox(
+      width: width,
+      height: size,
+      child: Stack(
+        children: [
+          for (int i = ids.length - 1; i >= 0; i--)
+            Positioned(
+              left: i * step,
+              child: Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  color: AvatarColors.colorFor(ids[i]),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: tokens.surface, width: 2),
+                ),
+                child: Icon(
+                  Icons.person_rounded,
+                  size: size * 0.52,
+                  color: LightPalette.surface,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

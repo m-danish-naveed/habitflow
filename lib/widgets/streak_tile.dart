@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/habit.dart';
 import '../theme/app_colors.dart';
-import '../utils/category_icons.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
 
 /// One habit's current and best streak row.
 class StreakTile extends StatelessWidget {
@@ -21,62 +22,82 @@ class StreakTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
     final Color categoryColor = AppColors.categoryColor(habit.category);
 
-    return ListTile(
+    return InkWell(
       onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: categoryColor.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(
-          CategoryIcons.of(habit.category),
-          size: 20,
-          color: categoryColor,
-        ),
-      ),
-      title: Text(
-        habit.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-      ),
-      subtitle: Text(
-        habit.category,
-        style: textTheme.labelSmall?.copyWith(color: categoryColor),
-      ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.local_fire_department_rounded,
-                size: 18,
-                color: AppColors.categoryColor('Fitness'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: categoryColor,
+                shape: BoxShape.circle,
               ),
-              const SizedBox(width: 2),
-              Text(
-                '$current',
-                style: textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    habit.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    habit.category,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: tokens.inkMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.local_fire_department_rounded,
+                      size: 18,
+                      color: tokens.streak,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      '$current',
+                      style: AppTheme.tabular(
+                        textTheme.headlineMedium!.copyWith(
+                          fontSize: 22,
+                          height: 1,
+                          color: tokens.ink,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          Text(
-            'Best $best',
-            style: textTheme.bodySmall?.copyWith(color: subtitleColor),
-          ),
-        ],
+                const SizedBox(height: 3),
+                Text(
+                  'Best $best',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: tokens.inkMuted,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

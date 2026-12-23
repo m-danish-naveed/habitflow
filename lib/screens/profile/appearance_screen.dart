@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/theme_provider.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_tokens.dart';
+import '../../widgets/app_card.dart';
 
 /// Theme choice page: System or Light.
 class AppearanceScreen extends StatelessWidget {
@@ -10,15 +13,28 @@ class AppearanceScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ThemeProvider themeProvider = context.watch<ThemeProvider>();
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
+      backgroundColor: tokens.background,
       appBar: AppBar(title: const Text('Appearance')),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(
+            Insets.screenH,
+            Gap.x16,
+            Insets.screenH,
+            Gap.x40,
+          ),
           children: [
-            Card(
-              clipBehavior: Clip.antiAlias,
+            Text(
+              'Choose how HabitFlow looks on this phone.',
+              style: textTheme.bodyLarge?.copyWith(color: tokens.inkMuted),
+            ),
+            const SizedBox(height: Gap.x20),
+            AppCard(
+              padding: EdgeInsets.zero,
               child: Column(
                 children: [
                   _ThemeTile(
@@ -63,15 +79,26 @@ class _ThemeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
 
     return ListTile(
       key: ValueKey<String>('theme-${value.name}'),
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(subtitle),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: Gap.x16,
+        vertical: 4,
+      ),
+      leading: Icon(icon, color: tokens.inkMuted),
+      title: Text(title, style: textTheme.titleMedium),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Text(
+          subtitle,
+          style: textTheme.bodyMedium?.copyWith(color: tokens.inkMuted),
+        ),
+      ),
       trailing: selected
-          ? Icon(Icons.check_rounded, color: colors.primary)
+          ? Icon(Icons.check_rounded, color: tokens.primary)
           : null,
       onTap: () => context.read<ThemeProvider>().setMode(value),
     );

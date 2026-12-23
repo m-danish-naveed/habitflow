@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../theme/app_tokens.dart';
 import '../utils/circle_code.dart';
+import 'app_card.dart';
 
-/// Shows the invite code with a copy button.
+/// Shows the invite code as a monospace chip with a copy action.
 class CircleCodeCard extends StatelessWidget {
   const CircleCodeCard({super.key, required this.code});
 
@@ -21,53 +23,75 @@ class CircleCodeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Invite code',
-                        style: textTheme.labelLarge?.copyWith(
-                          color: subtitleColor,
-                        ),
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Invite code',
+                      style: textTheme.labelLarge?.copyWith(
+                        color: tokens.inkMuted,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: tokens.surfaceMuted,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
                         CircleCode.format(code),
-                        style: textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 4,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'monospace',
+                          fontSize: 21,
+                          height: 1.2,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 2,
+                          color: tokens.ink,
+                          fontFeatures: const <FontFeature>[
+                            FontFeature.tabularFigures(),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  tooltip: 'Copy code',
-                  icon: const Icon(Icons.copy_rounded),
-                  onPressed: () => _copy(context),
+              ),
+              const SizedBox(width: 8),
+              TextButton.icon(
+                onPressed: () => _copy(context),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  minimumSize: const Size(48, 48),
                 ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Friends enter this code under "Join with a code".',
-              style: textTheme.bodySmall?.copyWith(color: subtitleColor),
-            ),
-          ],
-        ),
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                label: const Text('Copy'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Friends enter this code under "Join with a code".',
+            style: textTheme.bodySmall?.copyWith(color: tokens.inkMuted),
+          ),
+        ],
       ),
     );
   }
