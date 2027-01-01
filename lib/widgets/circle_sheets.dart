@@ -14,9 +14,6 @@ Future<void> showCreateCircleSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (_) => _CreateCircleSheet(parentContext: context),
   );
 }
@@ -26,9 +23,6 @@ Future<void> showJoinCircleSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (_) => const _JoinCircleSheet(),
   );
 }
@@ -44,9 +38,7 @@ Future<void> showCircleCreatedDialog(BuildContext context, String code) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Share this code with your friends so they can join:',
-            ),
+            const Text('Share this code with your friends so they can join:'),
             const SizedBox(height: 12),
             CircleCodeCard(code: code),
           ],
@@ -108,7 +100,9 @@ class _CreateCircleSheetState extends State<_CreateCircleSheet> {
     if (stats == null) {
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Your progress is still loading. Try again in a moment.'),
+          content: Text(
+            'Your progress is still loading. Try again in a moment.',
+          ),
         ),
       );
       return;
@@ -148,7 +142,7 @@ class _CreateCircleSheetState extends State<_CreateCircleSheet> {
       padding: EdgeInsets.only(
         left: 24,
         right: 24,
-        top: 24,
+        top: 8,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: Form(
@@ -157,12 +151,7 @@ class _CreateCircleSheetState extends State<_CreateCircleSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Create a circle',
-              style: textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            Text('Create a circle', style: textTheme.titleLarge),
             const SizedBox(height: 16),
             AppTextField(
               controller: _controller,
@@ -228,16 +217,15 @@ class _JoinCircleSheetState extends State<_JoinCircleSheet> {
     if (stats == null) {
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Your progress is still loading. Try again in a moment.'),
+          content: Text(
+            'Your progress is still loading. Try again in a moment.',
+          ),
         ),
       );
       return;
     }
 
-    final bool ok = await circleProvider.joinCircle(
-      _controller.text,
-      stats,
-    );
+    final bool ok = await circleProvider.joinCircle(_controller.text, stats);
     if (!mounted) {
       return;
     }
@@ -268,7 +256,7 @@ class _JoinCircleSheetState extends State<_JoinCircleSheet> {
       padding: EdgeInsets.only(
         left: 24,
         right: 24,
-        top: 24,
+        top: 8,
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: Form(
@@ -277,12 +265,7 @@ class _JoinCircleSheetState extends State<_JoinCircleSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Join a circle',
-              style: textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            Text('Join a circle', style: textTheme.titleLarge),
             const SizedBox(height: 16),
             AppTextField(
               controller: _controller,

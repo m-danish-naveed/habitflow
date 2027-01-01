@@ -10,6 +10,8 @@ import '../../providers/chat_room_provider.dart';
 import '../../providers/circle_provider.dart';
 import '../../providers/profile_provider.dart';
 import '../../services/chat_service.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_tokens.dart';
 import '../../utils/chat_date_label.dart';
 import '../../utils/chat_grouping.dart';
 import '../../widgets/chat_bubble.dart';
@@ -42,11 +44,7 @@ class ChatScreen extends StatelessWidget {
         uid: user.uid,
         onSeen: (time) => ctx.read<ChatProvider>().markSeen(circleId, time),
       )..start(),
-      child: _ChatView(
-        circleId: circleId,
-        circleName: circleName,
-        user: user,
-      ),
+      child: _ChatView(circleId: circleId, circleName: circleName, user: user),
     );
   }
 }
@@ -103,14 +101,11 @@ class _ChatViewState extends State<_ChatView> {
       _scroll.animateTo(
         0,
         duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
+        curve: Curves.easeOutCubic,
       );
     }
 
-    final bool ok = await room.send(
-      text,
-      profile.displayName(widget.user),
-    );
+    final bool ok = await room.send(text, profile.displayName(widget.user));
     if (!mounted) {
       return;
     }
@@ -140,11 +135,12 @@ class _ChatViewState extends State<_ChatView> {
 
     final String? action = await showModalBottomSheet<String>(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
       builder: (sheetContext) {
-        final Color errorColor = Theme.of(context).colorScheme.error;
+        final AppTokens sheetTokens = sheetContext.tokens;
+        final TextStyle? deleteStyle = Theme.of(sheetContext)
+            .textTheme
+            .bodyLarge
+            ?.copyWith(color: sheetTokens.error);
 
         return SafeArea(
           child: Column(
@@ -157,14 +153,14 @@ class _ChatViewState extends State<_ChatView> {
               ),
               if (canDelete)
                 ListTile(
-                  leading: Icon(Icons.delete_outline_rounded,
-                      color: errorColor),
-                  title: Text(
-                    'Delete message',
-                    style: TextStyle(color: errorColor),
+                  leading: Icon(
+                    Icons.delete_outline_rounded,
+                    color: sheetTokens.error,
                   ),
+                  title: Text('Delete message', style: deleteStyle),
                   onTap: () => Navigator.of(sheetContext).pop('delete'),
                 ),
+              const SizedBox(height: 8),
             ],
           ),
         );
@@ -180,9 +176,7 @@ class _ChatViewState extends State<_ChatView> {
       if (!mounted) {
         return;
       }
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Message copied')),
-      );
+      messenger.showSnackBar(const SnackBar(content: Text('Message copied')));
       return;
     }
 
@@ -219,6 +213,8 @@ class _ChatViewState extends State<_ChatView> {
   Widget build(BuildContext context) {
     final CircleProvider circleProvider = context.watch<CircleProvider>();
     final ChatRoomProvider room = context.watch<ChatRoomProvider>();
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
     final Circle? circle = _findCircle(circleProvider);
 
     // Removed by the owner or the circle was deleted while the chat is open.
@@ -231,26 +227,30 @@ class _ChatViewState extends State<_ChatView> {
         final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
         messenger.showSnackBar(
-          const SnackBar(content: Text('You no longer have access to this chat')),
+          const SnackBar(
+            content: Text('You no longer have access to this chat'),
+          ),
         );
       });
     }
 
     return Scaffold(
+      backgroundColor: tokens.background,
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               widget.circleName,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: textTheme.titleMedium,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
             Text(
               '${circle?.memberCount ?? 0} members',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              style: textTheme.labelSmall?.copyWith(
+                color: tokens.inkMuted,
+                fontWeight: FontWeight.w400,
               ),
             ),
           ],
@@ -268,9 +268,12 @@ class _ChatViewState extends State<_ChatView> {
   }
 
   Widget _messageArea(ChatRoomProvider room, Circle? circle) {
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
     if (room.isLoading && room.messages.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(Gap.x16),
         children: List<Widget>.generate(
           4,
           (index) => _placeholderBubble(index.isEven),
@@ -279,46 +282,39 @@ class _ChatViewState extends State<_ChatView> {
     }
 
     if (room.errorMessage != null && room.messages.isEmpty) {
-      final TextTheme textTheme = Theme.of(context).textTheme;
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              room.errorMessage!,
-              textAlign: TextAlign.center,
-              style: textTheme.bodyMedium,
-            ),
-            TextButton(
-              onPressed: room.retry,
-              child: const Text('Try again'),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(Gap.x24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                room.errorMessage!,
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium,
+              ),
+              TextButton(onPressed: room.retry, child: const Text('Try again')),
+            ],
+          ),
         ),
       );
     }
 
     if (room.messages.isEmpty) {
-      final TextTheme textTheme = Theme.of(context).textTheme;
-      final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
-
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.chat_bubble_outline_rounded,
-              size: 48,
-              color: subtitleColor,
-            ),
-            const SizedBox(height: 12),
-            Text('No messages yet', style: textTheme.titleLarge),
-            const SizedBox(height: 4),
-            Text(
-              'Say hi to your circle.',
-              style: textTheme.bodyMedium?.copyWith(color: subtitleColor),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(Gap.x24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('No messages yet', style: textTheme.titleLarge),
+              const SizedBox(height: Gap.x4),
+              Text(
+                'Say hi to your circle.',
+                style: textTheme.bodyMedium?.copyWith(color: tokens.inkMuted),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -332,7 +328,7 @@ class _ChatViewState extends State<_ChatView> {
     return ListView.builder(
       reverse: true,
       controller: _scroll,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      padding: const EdgeInsets.fromLTRB(Gap.x16, Gap.x8, Gap.x16, Gap.x12),
       itemCount: items.length,
       itemBuilder: (context, index) {
         final ChatItemInfo info = items[index];
@@ -348,9 +344,7 @@ class _ChatViewState extends State<_ChatView> {
             // In a reversed list the chip goes after the bubble in the
             // children so it appears above it on screen.
             if (info.showDateHeader)
-              DateChip(
-                ChatDateLabel.label(info.message.createdAt, now),
-              ),
+              DateChip(ChatDateLabel.label(info.message.createdAt, now)),
           ],
         );
       },
@@ -358,6 +352,7 @@ class _ChatViewState extends State<_ChatView> {
   }
 
   Widget _placeholderBubble(bool mine) {
+    final AppTokens tokens = context.tokens;
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
@@ -365,7 +360,7 @@ class _ChatViewState extends State<_ChatView> {
         height: 44,
         margin: const EdgeInsets.only(bottom: 8),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          color: tokens.surfaceMuted,
           borderRadius: BorderRadius.circular(18),
         ),
       ),
@@ -373,14 +368,16 @@ class _ChatViewState extends State<_ChatView> {
   }
 
   Widget _inputBar() {
-    final ColorScheme colors = Theme.of(context).colorScheme;
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
 
     return SafeArea(
       top: false,
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(Gap.x16, Gap.x12, Gap.x16, Gap.x12),
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+          color: tokens.background,
+          border: Border(top: BorderSide(color: tokens.border)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -397,8 +394,8 @@ class _ChatViewState extends State<_ChatView> {
                     padding: const EdgeInsets.only(bottom: 4),
                     child: Text(
                       '${value.text.length}/${ChatMessage.maxLength}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: tokens.inkMuted,
                       ),
                     ),
                   ),
@@ -421,32 +418,45 @@ class _ChatViewState extends State<_ChatView> {
                       hintText: 'Message',
                       counterText: '',
                       filled: true,
+                      fillColor: tokens.surface,
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
+                        horizontal: 18,
+                        vertical: 12,
                       ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide(color: tokens.border),
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        borderSide: BorderSide.none,
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide(color: tokens.border),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        borderSide: BorderSide(color: colors.primary),
+                        borderRadius: BorderRadius.circular(999),
+                        borderSide: BorderSide(
+                          color: tokens.primary,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: Gap.x8),
                 ValueListenableBuilder<TextEditingValue>(
                   valueListenable: _controller,
                   builder: (context, value, child) {
+                    final bool empty = value.text.trim().isEmpty;
                     return IconButton.filled(
-                      icon: const Icon(Icons.send_rounded),
-                      onPressed: value.text.trim().isEmpty ? null : _send,
+                      icon: const Icon(Icons.send_rounded, size: 20),
+                      tooltip: 'Send message',
+                      onPressed: empty ? null : _send,
+                      style: IconButton.styleFrom(
+                        backgroundColor: tokens.primary,
+                        foregroundColor: tokens.onPrimary,
+                        disabledBackgroundColor: tokens.surfaceMuted,
+                        disabledForegroundColor: tokens.inkFaint,
+                        minimumSize: const Size(48, 48),
+                      ),
                     );
                   },
                 ),

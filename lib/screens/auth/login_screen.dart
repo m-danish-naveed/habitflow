@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_tokens.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/brand_mark.dart';
 import '../../widgets/primary_button.dart';
 import 'forgot_password_screen.dart';
 import 'register_screen.dart';
@@ -75,49 +77,36 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final bool isLoading = context.watch<AuthProvider>().isLoading;
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Scaffold(
+      backgroundColor: tokens.background,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          padding: const EdgeInsets.fromLTRB(
+            Insets.screenH,
+            Gap.x24,
+            Insets.screenH,
+            Gap.x32,
+          ),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Brand block. Align stops the stretch alignment from
-                // making the 72px square full width.
-                Align(
+                const Align(
                   alignment: Alignment.centerLeft,
-                  child: Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: AppColors.primary,
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                    child: const Icon(
-                      Icons.check_rounded,
-                      color: Colors.white,
-                      size: 38,
-                    ),
-                  ),
+                  child: Wordmark(size: 26),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: Gap.x40),
+                Text('Welcome back.', style: textTheme.headlineMedium),
+                const SizedBox(height: Gap.x8),
                 Text(
-                  'Welcome back',
-                  style: textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  'Log in to continue building your habits.',
+                  style: textTheme.bodyLarge?.copyWith(color: tokens.inkMuted),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Log in to continue building your habits',
-                  style: textTheme.bodyMedium?.copyWith(color: subtitleColor),
-                ),
-                const SizedBox(height: 32),
+                const SizedBox(height: Gap.x32),
                 AppTextField(
                   controller: _emailController,
                   label: 'Email',
@@ -126,7 +115,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   textInputAction: TextInputAction.next,
                   validator: Validators.email,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: Gap.x16),
                 AppTextField(
                   controller: _passwordController,
                   label: 'Password',
@@ -136,7 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   validator: Validators.password,
                   onFieldSubmitted: (_) => _submit(),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: Gap.x4),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
@@ -150,17 +139,23 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: const Text('Forgot password?'),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: Gap.x8),
                 PrimaryButton(
                   label: 'Log in',
                   isLoading: isLoading,
                   onPressed: _submit,
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                const SizedBox(height: Gap.x16),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text("Don't have an account?"),
+                    Text(
+                      "Don't have an account?",
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: tokens.inkMuted,
+                      ),
+                    ),
                     TextButton(
                       onPressed: () {
                         Navigator.of(context).push(

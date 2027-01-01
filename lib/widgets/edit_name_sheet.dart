@@ -12,9 +12,6 @@ Future<void> showEditNameSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
     builder: (_) => const _EditNameSheet(),
   );
 }
@@ -92,7 +89,7 @@ class _EditNameSheetState extends State<_EditNameSheet> {
       padding: EdgeInsets.only(
         left: 24,
         right: 24,
-        top: 24,
+        top: 8,
         // Keep the field above the keyboard.
         bottom: MediaQuery.of(context).viewInsets.bottom + 24,
       ),
@@ -102,12 +99,7 @@ class _EditNameSheetState extends State<_EditNameSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Edit name',
-              style: textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            Text('Edit name', style: textTheme.titleLarge),
             const SizedBox(height: 16),
             AppTextField(
               controller: _controller,
@@ -118,11 +110,7 @@ class _EditNameSheetState extends State<_EditNameSheet> {
               onFieldSubmitted: (_) => _save(),
             ),
             const SizedBox(height: 16),
-            PrimaryButton(
-              label: 'Save',
-              isLoading: isSaving,
-              onPressed: _save,
-            ),
+            PrimaryButton(label: 'Save', isLoading: isSaving, onPressed: _save),
           ],
         ),
       ),

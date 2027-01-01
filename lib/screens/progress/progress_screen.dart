@@ -6,16 +6,24 @@ import '../../models/habit.dart';
 import '../../providers/completion_provider.dart';
 import '../../providers/habit_provider.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/app_tokens.dart';
 import '../../utils/date_keys.dart';
+import '../../utils/progress_overview.dart';
 import '../../utils/streak_calculator.dart';
 import '../../utils/weekly_stats.dart';
-import '../../widgets/progress_ring.dart';
+import '../../widgets/app_card.dart';
+import '../../widgets/illustrations.dart';
+import '../../widgets/section_header.dart';
 import '../../widgets/streak_tile.dart';
 import '../../widgets/weekly_bar_chart.dart';
 import '../habits/habit_form_screen.dart';
 import 'streaks_screen.dart';
 
-/// Progress tab: weekly summary, bar chart and streak list.
+enum _ProgressPeriod { week, month }
+
+/// Progress tab: weekly habit-by-day grid, monthly totals and streaks.
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key});
 
@@ -26,9 +34,23 @@ class ProgressScreen extends StatefulWidget {
 class _ProgressScreenState extends State<ProgressScreen>
     with WidgetsBindingObserver {
   DateTime _today = DateKeys.dateOnly(DateTime.now());
+  _ProgressPeriod _period = _ProgressPeriod.week;
 
   /// 0 = this week, negative = earlier weeks. Never positive.
   int _weekOffset = 0;
+
+  /// 0 = this month, negative = earlier months. Never positive.
+  int _monthOffset = 0;
+
+  static const List<String> _weekdayInitials = <String>[
+    'M',
+    'T',
+    'W',
+    'T',
+    'F',
+    'S',
+    'S',
+  ];
 
   @override
   void initState() {
@@ -44,7 +66,7 @@ class _ProgressScreenState extends State<ProgressScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Coming back after midnight: move to the new day and week.
+    // Coming back after midnight: move to the new day and period.
     if (state == AppLifecycleState.resumed) {
       final DateTime today = DateKeys.dateOnly(DateTime.now());
       if (today != _today) {
@@ -57,59 +79,158 @@ class _ProgressScreenState extends State<ProgressScreen>
   Widget build(BuildContext context) {
     final HabitProvider habitProvider = context.watch<HabitProvider>();
     final CompletionProvider completion = context.watch<CompletionProvider>();
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     final DateTime weekStart = DateKeys.addDays(
       DateKeys.startOfWeek(_today),
       _weekOffset * 7,
     );
+    final DateTime monthStart = DateTime(
+      _today.year,
+      _today.month + _monthOffset,
+      1,
+    );
 
-    // Reuse the Phase 3 listeners: no new Firestore reads for the chart.
+    // Reuse the already-loaded listeners: no new Firestore reads.
     final Map<String, Set<String>> completedByHabit = <String, Set<String>>{
       for (final Habit habit in habitProvider.habits)
         habit.id: completion.keysFor(habit.id),
     };
 
-    final WeekSummary summary = WeeklyStats.compute(
+    final WeekSummary weekSummary = WeeklyStats.compute(
       habits: habitProvider.habits,
       completedByHabit: completedByHabit,
       weekStart: weekStart,
       today: _today,
     );
 
-    // Only the last 90 days are loaded, so there is no data further back.
-    final DateTime? cutoff = DateKeys.parse(
-      CompletionProvider.cutoffKeyFor(_today),
+    final DateTime cutoff =
+        DateKeys.parse(CompletionProvider.cutoffKeyFor(_today)) ??
+        DateKeys.addDays(_today, -(CompletionProvider.windowDays - 1));
+    final MonthOverview monthOverview = ProgressOverview.month(
+      habits: habitProvider.habits,
+      completedByHabit: completedByHabit,
+      month: monthStart,
+      today: _today,
+      cutoff: cutoff,
     );
+
+    // Week navigation stays inside the last 90 days.
     final DateTime previousWeekStart = DateKeys.addDays(weekStart, -7);
-    final bool canGoBack =
-        cutoff != null && !previousWeekStart.isBefore(cutoff);
+    final bool canGoBackWeek = !previousWeekStart.isBefore(cutoff);
+
+    // Month navigation stays inside the earliest loaded month.
+    final DateTime previousMonthStart = DateTime(
+      monthStart.year,
+      monthStart.month - 1,
+      1,
+    );
+    final DateTime earliestMonth = DateTime(cutoff.year, cutoff.month, 1);
+    final bool canGoBackMonth = !previousMonthStart.isBefore(earliestMonth);
+
+    final bool isWeek = _period == _ProgressPeriod.week;
+    final String rangeTitle;
+    final String rangeSubtitle;
+    final bool canGoBack;
+    final bool canGoForward;
+    final VoidCallback onBack;
+    final VoidCallback onForward;
+    final String backTooltip;
+    final String forwardTooltip;
+
+    if (isWeek) {
+      final DateTime weekEnd = DateKeys.addDays(weekStart, 6);
+      final DateFormat dayMonth = DateFormat('d MMM');
+      final String weekRange =
+          '${dayMonth.format(weekStart)} - ${dayMonth.format(weekEnd)}';
+      rangeTitle = _weekOffset == 0
+          ? 'This week'
+          : _weekOffset == -1
+          ? 'Last week'
+          : weekRange;
+      rangeSubtitle = _weekOffset >= -1 ? weekRange : '';
+      canGoBack = canGoBackWeek;
+      canGoForward = _weekOffset < 0;
+      onBack = () => setState(() => _weekOffset -= 1);
+      onForward = () => setState(() => _weekOffset += 1);
+      backTooltip = 'Previous week';
+      forwardTooltip = 'Next week';
+    } else {
+      final String monthName = DateFormat('MMMM yyyy').format(monthStart);
+      rangeTitle = _monthOffset == 0
+          ? 'This month'
+          : _monthOffset == -1
+          ? 'Last month'
+          : monthName;
+      rangeSubtitle = _monthOffset >= -1 ? monthName : '';
+      canGoBack = canGoBackMonth;
+      canGoForward = _monthOffset < 0;
+      onBack = () => setState(() => _monthOffset -= 1);
+      onForward = () => setState(() => _monthOffset += 1);
+      backTooltip = 'Previous month';
+      forwardTooltip = 'Next month';
+    }
 
     return Scaffold(
+      backgroundColor: tokens.background,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(
+            Insets.screenH,
+            Gap.x20,
+            Insets.screenH,
+            Gap.x40,
+          ),
           children: [
-            Text(
-              'Progress',
-              style: textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
+            Text('Progress', style: textTheme.headlineMedium),
+            const SizedBox(height: Gap.x12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SegmentedButton<_ProgressPeriod>(
+                segments: const <ButtonSegment<_ProgressPeriod>>[
+                  ButtonSegment<_ProgressPeriod>(
+                    value: _ProgressPeriod.week,
+                    label: Text('Week'),
+                  ),
+                  ButtonSegment<_ProgressPeriod>(
+                    value: _ProgressPeriod.month,
+                    label: Text('Month'),
+                  ),
+                ],
+                selected: <_ProgressPeriod>{_period},
+                showSelectedIcon: false,
+                onSelectionChanged: (Set<_ProgressPeriod> selection) {
+                  setState(() => _period = selection.first);
+                },
+                style: ButtonStyle(
+                  minimumSize: WidgetStateProperty.all(const Size(0, 48)),
+                  padding: WidgetStateProperty.all(
+                    const EdgeInsets.symmetric(horizontal: Gap.x16),
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            _weekNavigator(
+            const SizedBox(height: Gap.x12),
+            _periodNavigator(
               context,
-              weekStart: weekStart,
+              title: rangeTitle,
+              subtitle: rangeSubtitle,
               canGoBack: canGoBack,
-              subtitleColor: subtitleColor,
+              canGoForward: canGoForward,
+              onBack: onBack,
+              onForward: onForward,
+              backTooltip: backTooltip,
+              forwardTooltip: forwardTooltip,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Gap.x20),
             ..._buildBody(
               context,
               habitProvider,
               completion,
-              summary,
+              weekSummary,
+              monthOverview,
             ),
           ],
         ),
@@ -117,33 +238,38 @@ class _ProgressScreenState extends State<ProgressScreen>
     );
   }
 
-  Widget _weekNavigator(
+  Widget _periodNavigator(
     BuildContext context, {
-    required DateTime weekStart,
+    required String title,
+    required String subtitle,
     required bool canGoBack,
-    required Color subtitleColor,
+    required bool canGoForward,
+    required VoidCallback onBack,
+    required VoidCallback onForward,
+    required String backTooltip,
+    required String forwardTooltip,
   }) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final DateTime weekEnd = DateKeys.addDays(weekStart, 6);
-    final DateFormat dayMonth = DateFormat('d MMM');
-    final String rangeLabel =
-        '${dayMonth.format(weekStart)} - ${dayMonth.format(weekEnd)}';
 
-    final String title;
-    if (_weekOffset == 0) {
-      title = 'This week';
-    } else if (_weekOffset == -1) {
-      title = 'Last week';
-    } else {
-      title = rangeLabel;
-    }
+    final ButtonStyle arrowStyle = IconButton.styleFrom(
+      backgroundColor: tokens.surface,
+      disabledBackgroundColor: tokens.surfaceMuted,
+      foregroundColor: tokens.ink,
+      disabledForegroundColor: tokens.inkFaint,
+      side: BorderSide(color: tokens.border),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.button),
+      ),
+      minimumSize: const Size(44, 44),
+    );
 
     return Row(
       children: [
         IconButton(
-          onPressed: canGoBack
-              ? () => setState(() => _weekOffset -= 1)
-              : null,
+          tooltip: backTooltip,
+          onPressed: canGoBack ? onBack : null,
+          style: arrowStyle,
           icon: const Icon(Icons.chevron_left_rounded),
         ),
         Expanded(
@@ -154,19 +280,24 @@ class _ProgressScreenState extends State<ProgressScreen>
                 textAlign: TextAlign.center,
                 style: textTheme.titleMedium,
               ),
-              const SizedBox(height: 2),
-              Text(
-                rangeLabel,
-                textAlign: TextAlign.center,
-                style: textTheme.bodySmall?.copyWith(color: subtitleColor),
-              ),
+              if (subtitle.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: tokens.inkMuted,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
         IconButton(
-          onPressed: _weekOffset == 0
-              ? null
-              : () => setState(() => _weekOffset += 1),
+          tooltip: forwardTooltip,
+          onPressed: canGoForward ? onForward : null,
+          style: arrowStyle,
           icon: const Icon(Icons.chevron_right_rounded),
         ),
       ],
@@ -177,10 +308,11 @@ class _ProgressScreenState extends State<ProgressScreen>
     BuildContext context,
     HabitProvider habitProvider,
     CompletionProvider completion,
-    WeekSummary summary,
+    WeekSummary weekSummary,
+    MonthOverview monthOverview,
   ) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     if (habitProvider.isLoading && habitProvider.habits.isEmpty) {
       return _placeholders(context);
@@ -188,25 +320,17 @@ class _ProgressScreenState extends State<ProgressScreen>
 
     if (habitProvider.habits.isEmpty) {
       return <Widget>[
-        const SizedBox(height: 48),
-        Center(
-          child: Icon(
-            Icons.insights_rounded,
-            size: 56,
-            color: Theme.of(context).colorScheme.primary,
-          ),
+        const SizedBox(height: Gap.x24),
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: OnboardingIllustration(variant: 0, size: 120),
         ),
-        const SizedBox(height: 16),
-        Text(
-          'No progress yet',
-          textAlign: TextAlign.center,
-          style: textTheme.titleLarge,
-        ),
-        const SizedBox(height: 4),
+        const SizedBox(height: Gap.x24),
+        Text('No progress yet.', style: textTheme.headlineMedium),
+        const SizedBox(height: Gap.x8),
         Text(
           'Add a habit on the Today tab to start tracking.',
-          textAlign: TextAlign.center,
-          style: textTheme.bodyMedium?.copyWith(color: subtitleColor),
+          style: textTheme.bodyLarge?.copyWith(color: tokens.inkMuted),
         ),
       ];
     }
@@ -214,21 +338,54 @@ class _ProgressScreenState extends State<ProgressScreen>
     final List<Widget> children = <Widget>[];
 
     if (completion.isLoading) {
-      children.addAll(_placeholders(context));
+      return _placeholders(context);
+    }
+
+    final bool isWeek = _period == _ProgressPeriod.week;
+    if (isWeek) {
+      children.add(
+        _summaryCard(
+          context,
+          total: PeriodTotal(
+            done: weekSummary.totalDone,
+            scheduled: weekSummary.totalScheduled,
+          ),
+          sentence: _summarySentence(
+            done: weekSummary.totalDone,
+            scheduled: weekSummary.totalScheduled,
+            isCurrent: _weekOffset == 0,
+            noun: 'week',
+          ),
+          showIncludesToday: _weekOffset == 0 && weekSummary.rate != null,
+        ),
+      );
     } else {
-      children.add(_summaryCard(context, summary));
+      children.add(
+        _summaryCard(
+          context,
+          total: monthOverview.total,
+          sentence: _summarySentence(
+            done: monthOverview.total.done,
+            scheduled: monthOverview.total.scheduled,
+            isCurrent: _monthOffset == 0,
+            noun: 'month',
+          ),
+          showIncludesToday:
+              _monthOffset == 0 && monthOverview.total.rate != null,
+        ),
+      );
     }
 
     if (completion.errorMessage != null) {
       children.add(
         Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: Gap.x8),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   completion.errorMessage!,
-                  style: textTheme.bodySmall?.copyWith(color: subtitleColor),
+                  style: textTheme.bodySmall?.copyWith(color: tokens.inkMuted),
                 ),
               ),
               TextButton(
@@ -241,164 +398,523 @@ class _ProgressScreenState extends State<ProgressScreen>
       );
     }
 
-    children.add(const SizedBox(height: 16));
-    children.add(
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
+    if (isWeek) {
+      children.add(const SizedBox(height: Insets.section));
+      children.add(const SectionHeader('Habit by day'));
+      children.add(
+        _weekMatrixCard(context, habitProvider.habits, completion, weekSummary),
+      );
+      children.add(const SizedBox(height: Gap.x12));
+      children.add(_weekLegend(context));
+
+      children.add(const SizedBox(height: Insets.section));
+      children.add(
+        AppCard(
+          padding: const EdgeInsets.all(Gap.x16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Daily completion',
-                style: textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 16),
-              WeeklyBarChart(days: summary.days, today: _today),
+              Text('Daily completion', style: textTheme.titleMedium),
+              const SizedBox(height: Gap.x12),
+              WeeklyBarChart(days: weekSummary.days, today: _today),
             ],
           ),
         ),
-      ),
-    );
+      );
+    } else {
+      children.add(const SizedBox(height: Insets.section));
+      children.add(const SectionHeader('Week by week'));
+      children.add(_monthWeeksCard(context, monthOverview));
 
-    children.add(const SizedBox(height: 24));
-
-    // Compact streak overview: best value, how many are on track, top three.
-    final entries = habitProvider.habits
-        .map(
-          (habit) => (
-            habit: habit,
-            streak: completion.streakFor(habit, _today),
-          ),
-        )
-        .toList();
-    final List<({Habit habit, StreakResult streak})> active = entries
-        .where((entry) => entry.streak.current > 0)
-        .toList()
-      ..sort((a, b) {
-        final int byStreak = b.streak.current.compareTo(a.streak.current);
-        if (byStreak != 0) {
-          return byStreak;
-        }
-        return a.habit.title.toLowerCase().compareTo(
-          b.habit.title.toLowerCase(),
-        );
-      });
-
-    int best = 0;
-    for (final entry in entries) {
-      if (entry.streak.current > best) {
-        best = entry.streak.current;
-      }
+      children.add(const SizedBox(height: Insets.section));
+      children.add(const SectionHeader('By habit'));
+      children.add(_monthHabitsCard(context, monthOverview));
     }
 
-    children.add(
-      Card(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.local_fire_department_rounded,
-                    color: AppColors.categoryColor('Fitness'),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Streaks',
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(child: _stat(context, '$best', 'Best streak')),
-                  Expanded(
-                    child: _stat(
-                      context,
-                      '${active.length}',
-                      active.length == 1
-                          ? 'Habit on track'
-                          : 'Habits on track',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              if (active.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    'No active streaks yet. Tick a habit today to start one.',
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: subtitleColor,
-                    ),
-                  ),
-                )
-              else
-                ...active.take(3).map(
-                  (entry) => StreakTile(
-                    habit: entry.habit,
-                    current: entry.streak.current,
-                    best: entry.streak.best,
-                    onTap: () => _openHabit(context, entry.habit),
-                  ),
-                ),
-              if (habitProvider.habits.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () {
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const StreaksScreen(),
-                      ),
-                    );
-                  },
-                  child: const Text('View all streaks'),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
+    children.add(const SizedBox(height: Insets.section));
+    children.add(_streaksSection(context, habitProvider, completion));
 
-    children.add(const SizedBox(height: 8));
+    children.add(const SizedBox(height: Gap.x12));
     children.add(
       Text(
-        'Streaks are calculated from the last 90 days.',
-        style: textTheme.bodySmall?.copyWith(color: subtitleColor),
+        'Progress is based on the last 90 days of history.',
+        style: textTheme.labelSmall?.copyWith(
+          color: tokens.inkMuted,
+          fontWeight: FontWeight.w400,
+        ),
       ),
     );
 
     return children;
   }
 
-  Widget _stat(BuildContext context, String value, String label) {
+  String _summarySentence({
+    required int done,
+    required int scheduled,
+    required bool isCurrent,
+    required String noun,
+  }) {
+    if (scheduled == 0) {
+      if (isCurrent) {
+        return 'Nothing scheduled this $noun.';
+      }
+      return 'Nothing was scheduled that $noun.';
+    }
+    final String which = isCurrent ? 'this' : 'that';
+    return 'You completed $done of $scheduled habits $which $noun.';
+  }
+
+  Widget _summaryCard(
+    BuildContext context, {
+    required PeriodTotal total,
+    required String sentence,
+    required bool showIncludesToday,
+  }) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    final double? rate = total.rate;
+    final String percent = rate == null ? '-' : '${(rate * 100).round()}%';
+
+    return AppCard(
+      padding: const EdgeInsets.all(Gap.x20),
+      child: Row(
+        children: [
+          Text(
+            percent,
+            style: AppTheme.tabular(
+              textTheme.displayLarge!.copyWith(
+                color: rate == 1.0 ? tokens.success : tokens.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: Gap.x16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  sentence,
+                  style: textTheme.bodyLarge?.copyWith(color: tokens.ink),
+                ),
+                if (showIncludesToday) ...[
+                  const SizedBox(height: Gap.x8),
+                  Text(
+                    'Includes today so far.',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: tokens.inkMuted,
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _weekMatrixCard(
+    BuildContext context,
+    List<Habit> habits,
+    CompletionProvider completion,
+    WeekSummary summary,
+  ) {
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final DateTime today = DateKeys.dateOnly(_today);
+
+    final List<Habit> rows = habits
+        .where(
+          (Habit habit) =>
+              habit.isActive &&
+              summary.days.any(
+                (DayStat day) => ProgressOverview.scheduledOn(habit, day.date),
+              ),
+        )
+        .toList();
+
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(Gap.x12, Gap.x16, Gap.x12, Gap.x12),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                flex: 5,
+                child: Text(
+                  'Habit',
+                  style: textTheme.labelSmall?.copyWith(color: tokens.inkMuted),
+                ),
+              ),
+              for (final DayStat day in summary.days)
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        _weekdayInitials[day.date.weekday - 1],
+                        style: textTheme.labelSmall?.copyWith(
+                          color: day.date == today
+                              ? tokens.primary
+                              : tokens.inkMuted,
+                          fontWeight: day.date == today
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${day.date.day}',
+                        style: textTheme.labelSmall?.copyWith(
+                          fontSize: 11,
+                          color: day.date == today
+                              ? tokens.primary
+                              : tokens.inkMuted,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: Gap.x12),
+          const Divider(height: 1),
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: Gap.x20),
+              child: Text(
+                'No habits scheduled this week.',
+                style: textTheme.bodyMedium?.copyWith(color: tokens.inkMuted),
+              ),
+            )
+          else
+            for (int i = 0; i < rows.length; i++) ...[
+              if (i > 0) const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 5,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: AppColors.categoryColor(rows[i].category),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              rows[i].title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: tokens.ink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final DayStat day in summary.days)
+                      Expanded(
+                        child: Center(
+                          child: _DayStatusCell(
+                            habit: rows[i],
+                            day: day.date,
+                            isFuture: day.isFuture,
+                            completed: completion.isCompleted(
+                              rows[i].id,
+                              day.date,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+        ],
+      ),
+    );
+  }
+
+  Widget _weekLegend(BuildContext context) {
+    final AppTokens tokens = context.tokens;
+
+    return Wrap(
+      spacing: Gap.x16,
+      runSpacing: Gap.x8,
+      children: [
+        _LegendItem(
+          marker: Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              color: tokens.success,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.check_rounded,
+              size: 10,
+              color: LightPalette.surface,
+            ),
+          ),
+          label: 'Done',
+        ),
+        _LegendItem(
+          marker: Container(
+            width: 13,
+            height: 13,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: tokens.inkMuted, width: 1.5),
+            ),
+          ),
+          label: 'Missed',
+        ),
+        _LegendItem(
+          marker: Container(
+            width: 5,
+            height: 5,
+            decoration: BoxDecoration(
+              color: tokens.inkFaint,
+              shape: BoxShape.circle,
+            ),
+          ),
+          label: 'Upcoming',
+        ),
+        _LegendItem(
+          marker: Container(width: 10, height: 2, color: tokens.inkFaint),
+          label: 'Not scheduled',
+        ),
+      ],
+    );
+  }
+
+  Widget _monthWeeksCard(BuildContext context, MonthOverview overview) {
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final List<WeekPart> weeks = overview.weeks
+        .where((WeekPart week) => week.total.scheduled > 0)
+        .toList();
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: weeks.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(Gap.x16),
+              child: Text(
+                'No habits scheduled this month.',
+                style: textTheme.bodyMedium?.copyWith(color: tokens.inkMuted),
+              ),
+            )
+          : Column(
+              children: [
+                for (int i = 0; i < weeks.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.all(Gap.x16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _weekRangeLabel(weeks[i]),
+                                style: textTheme.titleMedium,
+                              ),
+                            ),
+                            const SizedBox(width: Gap.x8),
+                            Text(
+                              '${weeks[i].total.done} of '
+                              '${weeks[i].total.scheduled}',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: tokens.inkMuted,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: Gap.x12),
+                        _ProgressBar(rate: weeks[i].total.rate),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+    );
+  }
+
+  String _weekRangeLabel(WeekPart week) {
+    if (week.startDate == week.endDate) {
+      return DateFormat('d MMM').format(week.startDate);
+    }
+    if (week.startDate.month == week.endDate.month &&
+        week.startDate.year == week.endDate.year) {
+      return '${week.startDate.day}–${week.endDate.day} '
+          '${DateFormat('MMM').format(week.endDate)}';
+    }
+    final DateFormat dayMonth = DateFormat('d MMM');
+    return '${dayMonth.format(week.startDate)} – '
+        '${dayMonth.format(week.endDate)}';
+  }
+
+  Widget _monthHabitsCard(BuildContext context, MonthOverview overview) {
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final List<HabitPart> parts = List<HabitPart>.from(overview.habits)
+      ..sort((HabitPart a, HabitPart b) {
+        final double ar = a.total.rate ?? 0;
+        final double br = b.total.rate ?? 0;
+        if (br != ar) {
+          return br.compareTo(ar);
+        }
+        return a.habit.title.toLowerCase().compareTo(
+          b.habit.title.toLowerCase(),
+        );
+      });
+
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: parts.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(Gap.x16),
+              child: Text(
+                'No scheduled habits this month.',
+                style: textTheme.bodyMedium?.copyWith(color: tokens.inkMuted),
+              ),
+            )
+          : Column(
+              children: [
+                for (int i = 0; i < parts.length; i++) ...[
+                  if (i > 0) const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.all(Gap.x16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: AppColors.categoryColor(
+                                  parts[i].habit.category,
+                                ),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                parts[i].habit.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleMedium,
+                              ),
+                            ),
+                            const SizedBox(width: Gap.x8),
+                            Text(
+                              '${parts[i].total.done} of '
+                              '${parts[i].total.scheduled} days',
+                              style: textTheme.labelSmall?.copyWith(
+                                color: tokens.inkMuted,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: Gap.x12),
+                        _ProgressBar(rate: parts[i].total.rate),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+    );
+  }
+
+  Widget _streaksSection(
+    BuildContext context,
+    HabitProvider habitProvider,
+    CompletionProvider completion,
+  ) {
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    final entries = habitProvider.habits
+        .map(
+          (habit) =>
+              (habit: habit, streak: completion.streakFor(habit, _today)),
+        )
+        .toList();
+    final List<({Habit habit, StreakResult streak})> active =
+        entries.where((entry) => entry.streak.current > 0).toList()
+          ..sort((a, b) {
+            final int byStreak = b.streak.current.compareTo(a.streak.current);
+            if (byStreak != 0) {
+              return byStreak;
+            }
+            return a.habit.title.toLowerCase().compareTo(
+              b.habit.title.toLowerCase(),
+            );
+          });
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          value,
-          style: textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
+        SectionHeader(
+          'Streaks',
+          trailing: TextButton(
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const StreaksScreen()),
+              );
+            },
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 40),
+              padding: const EdgeInsets.symmetric(horizontal: Gap.x8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('View all'),
           ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          style: textTheme.bodySmall?.copyWith(color: subtitleColor),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: active.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(Gap.x16),
+                  child: Text(
+                    'No active streaks yet. Tick a habit today to start one.',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: tokens.inkMuted,
+                    ),
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (int i = 0; i < active.length && i < 3; i++) ...[
+                      if (i > 0) const Divider(height: 1),
+                      StreakTile(
+                        habit: active[i].habit,
+                        current: active[i].streak.current,
+                        best: active[i].streak.best,
+                        onTap: () => _openHabit(context, active[i].habit),
+                      ),
+                    ],
+                  ],
+                ),
         ),
       ],
     );
@@ -406,92 +922,164 @@ class _ProgressScreenState extends State<ProgressScreen>
 
   void _openHabit(BuildContext context, Habit habit) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => HabitFormScreen(habit: habit),
-      ),
+      MaterialPageRoute<void>(builder: (_) => HabitFormScreen(habit: habit)),
     );
   }
 
   List<Widget> _placeholders(BuildContext context) {
-    final Color placeholderColor = Theme.of(
-      context,
-    ).colorScheme.surfaceContainerHighest;
+    final AppTokens tokens = context.tokens;
 
     return <Widget>[
       Container(
-        height: 120,
+        height: 104,
         decoration: BoxDecoration(
-          color: placeholderColor,
-          borderRadius: BorderRadius.circular(24),
+          color: tokens.surfaceMuted,
+          borderRadius: BorderRadius.circular(Radii.card),
         ),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: Gap.x16),
       Container(
         height: 240,
         decoration: BoxDecoration(
-          color: placeholderColor,
-          borderRadius: BorderRadius.circular(20),
+          color: tokens.surfaceMuted,
+          borderRadius: BorderRadius.circular(Radii.card),
+        ),
+      ),
+      const SizedBox(height: Gap.x16),
+      Container(
+        height: 200,
+        decoration: BoxDecoration(
+          color: tokens.surfaceMuted,
+          borderRadius: BorderRadius.circular(Radii.card),
         ),
       ),
     ];
   }
+}
 
-  Widget _summaryCard(BuildContext context, WeekSummary summary) {
-    final ThemeData theme = Theme.of(context);
-    final Color subtitleColor = theme.colorScheme.onSurfaceVariant;
-    final double? rate = summary.rate;
+class _DayStatusCell extends StatelessWidget {
+  const _DayStatusCell({
+    required this.habit,
+    required this.day,
+    required this.isFuture,
+    required this.completed,
+  });
 
-    final String percent = rate == null ? '-' : '${(rate * 100).round()}%';
+  final Habit habit;
+  final DateTime day;
+  final bool isFuture;
+  final bool completed;
 
-    final String base;
-    if (rate == null) {
-      base = _weekOffset == 0
-          ? 'Nothing scheduled this week.'
-          : 'Nothing was scheduled this week.';
-    } else if (rate >= 0.8) {
-      base = 'Excellent week!';
-    } else if (rate >= 0.5) {
-      base = 'Good progress, keep going.';
+  @override
+  Widget build(BuildContext context) {
+    final AppTokens tokens = context.tokens;
+    final bool scheduled = ProgressOverview.scheduledOn(habit, day);
+
+    final String status;
+    if (!scheduled) {
+      status = 'not scheduled';
+    } else if (isFuture) {
+      status = 'upcoming';
+    } else if (completed) {
+      status = 'done';
     } else {
-      base = 'Every day is a fresh start.';
+      status = 'missed';
     }
-    final String message = _weekOffset == 0
-        ? '$base Includes today so far.'
-        : base;
 
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          children: [
-            ProgressRing(progress: rate ?? 0, centerText: percent),
-            const SizedBox(width: 20),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${summary.totalDone} of ${summary.totalScheduled} completed',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    message,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: subtitleColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+    final Widget marker;
+    if (!scheduled) {
+      marker = const SizedBox(width: 22, height: 22);
+    } else if (isFuture) {
+      marker = Container(
+        width: 22,
+        height: 22,
+        alignment: Alignment.center,
+        child: Container(
+          width: 5,
+          height: 5,
+          decoration: BoxDecoration(
+            color: tokens.inkFaint,
+            shape: BoxShape.circle,
+          ),
         ),
+      );
+    } else if (completed) {
+      marker = Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(
+          color: tokens.success,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(Icons.check_rounded, size: 14, color: LightPalette.surface),
+      );
+    } else {
+      marker = Container(
+        width: 20,
+        height: 20,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: tokens.inkMuted, width: 1.5),
+        ),
+      );
+    }
+
+    return Semantics(
+      label: '${habit.title}, ${DateFormat('EEE d MMM').format(day)}: $status',
+      child: ExcludeSemantics(
+        child: SizedBox(width: 22, height: 22, child: Center(child: marker)),
       ),
     );
   }
-
 }
 
+class _LegendItem extends StatelessWidget {
+  const _LegendItem({required this.marker, required this.label});
+
+  final Widget marker;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(width: 14, height: 14, child: Center(child: marker)),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: textTheme.labelSmall?.copyWith(
+            color: tokens.inkMuted,
+            fontWeight: FontWeight.w400,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProgressBar extends StatelessWidget {
+  const _ProgressBar({required this.rate});
+
+  final double? rate;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppTokens tokens = context.tokens;
+    final double cleaned = (rate ?? 0).clamp(0.0, 1.0).toDouble();
+    final bool complete = cleaned >= 1.0;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: LinearProgressIndicator(
+        value: cleaned,
+        minHeight: 6,
+        backgroundColor: tokens.surfaceMuted,
+        color: complete ? tokens.success : tokens.primary,
+      ),
+    );
+  }
+}

@@ -10,13 +10,19 @@ import '../../models/habit.dart';
 import '../../providers/completion_provider.dart';
 import '../../providers/habit_provider.dart';
 import '../../providers/profile_provider.dart';
-import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/app_tokens.dart';
 import '../../utils/date_keys.dart';
 import '../../utils/streak_milestones.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/confirm_delete_dialog.dart';
 import '../../widgets/fade_slide_in.dart';
 import '../../widgets/habit_card.dart';
+import '../../widgets/illustrations.dart';
+import '../../widgets/primary_button.dart';
 import '../../widgets/progress_ring.dart';
+import '../../widgets/section_header.dart';
 import '../habits/habit_form_screen.dart';
 
 /// Today tab: progress, today's habits and habits for other days.
@@ -27,8 +33,7 @@ class TodayScreen extends StatefulWidget {
   State<TodayScreen> createState() => _TodayScreenState();
 }
 
-class _TodayScreenState extends State<TodayScreen>
-    with WidgetsBindingObserver {
+class _TodayScreenState extends State<TodayScreen> with WidgetsBindingObserver {
   DateTime _today = DateKeys.dateOnly(DateTime.now());
   late final ConfettiController _confetti;
 
@@ -72,6 +77,11 @@ class _TodayScreenState extends State<TodayScreen>
     return 'Good evening';
   }
 
+  void _openHabitForm() {
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const HabitFormScreen()));
+  }
+
   Future<void> _toggle(
     BuildContext context,
     CompletionProvider completion,
@@ -105,9 +115,7 @@ class _TodayScreenState extends State<TodayScreen>
       }
       messenger.showSnackBar(
         SnackBar(
-          content: Text(
-            StreakMilestones.message(milestone, habit.title),
-          ),
+          content: Text(StreakMilestones.message(milestone, habit.title)),
         ),
       );
     } else {
@@ -125,8 +133,7 @@ class _TodayScreenState extends State<TodayScreen>
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            completion.actionError ??
-                'Something went wrong. Please try again.',
+            completion.actionError ?? 'Something went wrong. Please try again.',
           ),
         ),
       );
@@ -149,8 +156,8 @@ class _TodayScreenState extends State<TodayScreen>
     final CompletionProvider completion = context.watch<CompletionProvider>();
     final ProfileProvider profileProvider = context.watch<ProfileProvider>();
     final User? user = context.watch<User?>();
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     final String firstName = profileProvider.firstName(user);
     final String greetingName = firstName.isEmpty ? 'there' : firstName;
@@ -166,35 +173,38 @@ class _TodayScreenState extends State<TodayScreen>
         .length;
 
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const HabitFormScreen(),
-            ),
-          );
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('Add habit'),
+      backgroundColor: tokens.background,
+      floatingActionButton: FloatingActionButton(
+        onPressed: _openHabitForm,
+        tooltip: 'Add habit',
+        child: const Icon(Icons.add_rounded, size: 28),
       ),
       body: Stack(
         children: [
           SafeArea(
             child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(
+                Insets.screenH,
+                Gap.x20,
+                Insets.screenH,
+                Insets.listBottom,
+              ),
               children: [
                 Text(
-                  '${_greeting(DateTime.now())}, $greetingName',
-                  style: textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
                   DateFormat('EEEE, d MMMM').format(_today),
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: subtitleColor,
-                  ),
+                  style: textTheme.labelSmall?.copyWith(color: tokens.inkMuted),
+                ),
+                const SizedBox(height: Gap.x4),
+                Text(
+                  '${_greeting(DateTime.now())},',
+                  style: textTheme.bodyLarge?.copyWith(color: tokens.inkMuted),
+                ),
+                const SizedBox(height: Gap.x4),
+                Text(
+                  greetingName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.displayLarge,
                 ),
                 ..._buildBody(
                   context,
@@ -217,14 +227,11 @@ class _TodayScreenState extends State<TodayScreen>
                 numberOfParticles: 25,
                 gravity: 0.05,
                 shouldLoop: false,
-                colors: const <Color>[
-                  AppColors.primary,
-                  AppColors.success,
-                  AppColors.warning,
-                  AppColors.study,
-                  AppColors.health,
-                  AppColors.fitness,
-                  AppColors.personal,
+                colors: <Color>[
+                  tokens.primary,
+                  tokens.success,
+                  tokens.warning,
+                  tokens.streak,
                 ],
               ),
             ),
@@ -243,77 +250,72 @@ class _TodayScreenState extends State<TodayScreen>
     List<Habit> others,
     int done,
   ) {
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
-    // Same placeholder rows as before while the habit list loads.
+    // Quiet placeholder rows while the habit list loads.
     if (habitProvider.isLoading && habitProvider.habits.isEmpty) {
-      return List<Widget>.generate(3, (index) {
-        return Container(
-          height: 84,
-          margin: const EdgeInsets.only(top: 12),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(20),
-          ),
-        );
-      });
+      return <Widget>[
+        const SizedBox(height: Gap.x24),
+        ...List<Widget>.generate(3, (index) {
+          return Container(
+            height: 76,
+            margin: const EdgeInsets.only(bottom: Insets.listGap),
+            decoration: BoxDecoration(
+              color: tokens.surfaceMuted,
+              borderRadius: BorderRadius.circular(Radii.card),
+            ),
+          );
+        }),
+      ];
     }
 
     // The habit stream failed and there is nothing cached to show.
     if (habitProvider.errorMessage != null && habitProvider.habits.isEmpty) {
       return <Widget>[
-        const SizedBox(height: 24),
-        Icon(Icons.cloud_off_rounded, size: 40, color: subtitleColor),
-        const SizedBox(height: 12),
-        Text(
-          habitProvider.errorMessage!,
-          textAlign: TextAlign.center,
-          style: textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 12),
-        TextButton(
-          onPressed: habitProvider.retry,
-          child: const Text('Try again'),
-        ),
-      ];
-    }
-
-    // Nothing yet.
-    if (habitProvider.habits.isEmpty) {
-      return <Widget>[
-        const SizedBox(height: 48),
-        Center(
-          child: Container(
-            width: 96,
-            height: 96,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: const Icon(
-              Icons.add_task_rounded,
-              color: AppColors.primary,
-              size: 44,
-            ),
+        const SizedBox(height: Gap.x24),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.cloud_off_rounded, size: 28, color: tokens.inkMuted),
+              const SizedBox(height: Gap.x12),
+              Text(habitProvider.errorMessage!, style: textTheme.bodyMedium),
+              const SizedBox(height: Gap.x4),
+              TextButton(
+                onPressed: habitProvider.retry,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: Gap.x8),
+                ),
+                child: const Text('Try again'),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          'No habits yet',
-          textAlign: TextAlign.center,
-          style: textTheme.titleLarge,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Tap + to add your first habit',
-          textAlign: TextAlign.center,
-          style: textTheme.bodyMedium?.copyWith(color: subtitleColor),
-        ),
       ];
     }
 
-    final List<Widget> children = <Widget>[const SizedBox(height: 20)];
+    // Nothing yet: an editorial empty page rather than a centred icon tile.
+    if (habitProvider.habits.isEmpty) {
+      return <Widget>[
+        const SizedBox(height: Gap.x40),
+        const Align(
+          alignment: Alignment.centerLeft,
+          child: HorizonIllustration(size: 120),
+        ),
+        const SizedBox(height: Gap.x24),
+        Text('A quiet day.', style: textTheme.headlineMedium),
+        const SizedBox(height: Gap.x8),
+        Text(
+          'Add a habit and it will show up here.',
+          style: textTheme.bodyLarge?.copyWith(color: tokens.inkMuted),
+        ),
+        const SizedBox(height: Gap.x24),
+        PrimaryButton(label: 'Add a habit', onPressed: _openHabitForm),
+      ];
+    }
+
+    final List<Widget> children = <Widget>[const SizedBox(height: Gap.x20)];
 
     // Completion data still loading.
     if (completion.isLoading) {
@@ -321,8 +323,8 @@ class _TodayScreenState extends State<TodayScreen>
         Container(
           height: 120,
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(24),
+            color: tokens.surfaceMuted,
+            borderRadius: BorderRadius.circular(Radii.card),
           ),
         ),
       );
@@ -333,13 +335,13 @@ class _TodayScreenState extends State<TodayScreen>
     if (completion.errorMessage != null) {
       children.add(
         Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: Gap.x8),
           child: Row(
             children: [
               Expanded(
                 child: Text(
                   completion.errorMessage!,
-                  style: textTheme.bodySmall?.copyWith(color: subtitleColor),
+                  style: textTheme.bodySmall?.copyWith(color: tokens.inkMuted),
                 ),
               ),
               TextButton(
@@ -352,50 +354,41 @@ class _TodayScreenState extends State<TodayScreen>
       );
     }
 
-    children.add(const SizedBox(height: 24));
-    children.add(
-      Text(
-        'Today',
-        style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-      ),
-    );
-    children.add(const SizedBox(height: 12));
+    children.add(const SizedBox(height: Insets.section));
+    children.add(const SectionHeader('Today'));
+    if (scheduled.isEmpty) {
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: Gap.x4),
+          child: Text(
+            'Nothing scheduled today.',
+            style: textTheme.bodyMedium?.copyWith(color: tokens.inkMuted),
+          ),
+        ),
+      );
+    }
 
     // One running index across both sections so the entrance stays staggered.
     int cardIndex = 0;
 
     for (final Habit habit in scheduled) {
       children.add(
-        _habitRow(
-          context,
-          completion,
-          habit,
-          dimmed: false,
-          index: cardIndex,
-        ),
+        _habitRow(context, completion, habit, dimmed: false, index: cardIndex),
       );
       cardIndex++;
     }
 
     if (others.isNotEmpty) {
-      children.add(const SizedBox(height: 16));
+      children.add(const SizedBox(height: Gap.x16));
       children.add(
-        Text(
-          'Not scheduled today',
-          style: textTheme.labelLarge?.copyWith(color: subtitleColor),
+        Opacity(
+          opacity: 0.6,
+          child: const SectionHeader('Not scheduled today'),
         ),
       );
-      children.add(const SizedBox(height: 8));
-
       for (final Habit habit in others) {
         children.add(
-          _habitRow(
-            context,
-            completion,
-            habit,
-            dimmed: true,
-            index: cardIndex,
-          ),
+          _habitRow(context, completion, habit, dimmed: true, index: cardIndex),
         );
         cardIndex++;
       }
@@ -404,68 +397,70 @@ class _TodayScreenState extends State<TodayScreen>
     return children;
   }
 
-  Widget _progressCard(
-    BuildContext context,
-    List<Habit> scheduled,
-    int done,
-  ) {
-    final ThemeData theme = Theme.of(context);
-    final Color subtitleColor = theme.colorScheme.onSurfaceVariant;
+  Widget _progressCard(BuildContext context, List<Habit> scheduled, int done) {
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
 
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: scheduled.isEmpty
-            ? Row(
-                children: [
-                  Icon(
-                    Icons.self_improvement_rounded,
-                    size: 32,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Nothing scheduled today. Enjoy your rest day.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: subtitleColor,
-                      ),
-                    ),
-                  ),
-                ],
-              )
-            : Row(
-                children: [
-                  ProgressRing(
-                    progress: done / scheduled.length,
-                    centerText: '$done/${scheduled.length}',
-                  ),
-                  const SizedBox(width: 20),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '$done of ${scheduled.length} habits done',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          done == scheduled.length
-                              ? 'All done for today. Great work!'
-                              : '${scheduled.length - done} to go',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: subtitleColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+    if (scheduled.isEmpty) {
+      return AppCard(
+        padding: const EdgeInsets.all(Gap.x20),
+        child: Row(
+          children: [
+            Icon(
+              Icons.self_improvement_rounded,
+              size: 28,
+              color: tokens.inkMuted,
+            ),
+            const SizedBox(width: Gap.x12),
+            Expanded(
+              child: Text(
+                'Nothing scheduled today. Enjoy your rest day.',
+                style: textTheme.bodyMedium?.copyWith(color: tokens.inkMuted),
               ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final bool allDone = done == scheduled.length;
+    final int percent = ((done / scheduled.length) * 100).round();
+
+    return AppCard(
+      padding: const EdgeInsets.all(Gap.x20),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$done of ${scheduled.length}',
+                  style: AppTheme.tabular(textTheme.displayLarge!),
+                ),
+                const SizedBox(height: Gap.x4),
+                Text(
+                  'habits done today',
+                  style: textTheme.bodyMedium?.copyWith(color: tokens.inkMuted),
+                ),
+                if (allDone) ...[
+                  const SizedBox(height: Gap.x4),
+                  Text(
+                    'All done for today.',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: tokens.success,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: Gap.x16),
+          ProgressRing(
+            progress: done / scheduled.length,
+            centerText: '$percent%',
+          ),
+        ],
       ),
     );
   }
@@ -477,10 +472,10 @@ class _TodayScreenState extends State<TodayScreen>
     required bool dimmed,
     required int index,
   }) {
-    final ColorScheme colors = Theme.of(context).colorScheme;
+    final AppTokens tokens = context.tokens;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: Insets.listGap),
       // The key keeps the animation state attached to the habit, so ticking,
       // editing or switching tabs does not replay the entrance, while a newly
       // added habit does animate in.
@@ -493,21 +488,19 @@ class _TodayScreenState extends State<TodayScreen>
           confirmDismiss: (_) => _confirmDismiss(context, habit),
           background: Container(
             decoration: BoxDecoration(
-              color: colors.error,
-              borderRadius: BorderRadius.circular(20),
+              color: tokens.error,
+              borderRadius: BorderRadius.circular(Radii.card),
             ),
             alignment: Alignment.centerRight,
-            padding: const EdgeInsets.only(right: 20),
-            child: Icon(Icons.delete_rounded, color: colors.onError),
+            padding: const EdgeInsets.only(right: Gap.x20),
+            child: Icon(Icons.delete_rounded, color: tokens.background),
           ),
           child: HabitCard(
             habit: habit,
             dimmed: dimmed,
             isCompleted: completion.isCompleted(habit.id, _today),
             currentStreak: completion.streakFor(habit, _today).current,
-            onToggle: dimmed
-                ? null
-                : () => _toggle(context, completion, habit),
+            onToggle: dimmed ? null : () => _toggle(context, completion, habit),
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute<void>(

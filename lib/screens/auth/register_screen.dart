@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../providers/auth_provider.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_tokens.dart';
 import '../../utils/validators.dart';
 import '../../widgets/app_text_field.dart';
+import '../../widgets/brand_mark.dart';
 import '../../widgets/primary_button.dart';
 
 /// New-account page. Talks only to AuthProvider, never to Firebase.
@@ -82,32 +85,36 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final bool isLoading = context.watch<AuthProvider>().isLoading;
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     return Scaffold(
-      // Transparent so it blends with the page, and no title.
-      appBar: AppBar(backgroundColor: Colors.transparent),
+      backgroundColor: tokens.background,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          padding: const EdgeInsets.fromLTRB(
+            Insets.screenH,
+            Gap.x24,
+            Insets.screenH,
+            Gap.x32,
+          ),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Create account',
-                  style: textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wordmark(size: 26),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: Gap.x32),
+                Text('Create account.', style: textTheme.headlineMedium),
+                const SizedBox(height: Gap.x8),
                 Text(
-                  'Start tracking your habits in minutes',
-                  style: textTheme.bodyMedium?.copyWith(color: subtitleColor),
+                  'Start tracking your habits in minutes.',
+                  style: textTheme.bodyLarge?.copyWith(color: tokens.inkMuted),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: Gap.x32),
                 AppTextField(
                   controller: _nameController,
                   label: 'Name',
@@ -115,7 +122,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   textInputAction: TextInputAction.next,
                   validator: Validators.name,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: Gap.x16),
                 AppTextField(
                   controller: _emailController,
                   label: 'Email',
@@ -124,7 +131,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   textInputAction: TextInputAction.next,
                   validator: Validators.email,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: Gap.x16),
                 AppTextField(
                   controller: _passwordController,
                   label: 'Password',
@@ -133,7 +140,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   textInputAction: TextInputAction.next,
                   validator: Validators.password,
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: Gap.x16),
                 AppTextField(
                   controller: _confirmController,
                   label: 'Confirm password',
@@ -146,17 +153,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                   onFieldSubmitted: (_) => _submit(),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: Gap.x24),
                 PrimaryButton(
                   label: 'Create account',
                   isLoading: isLoading,
                   onPressed: _submit,
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                const SizedBox(height: Gap.x16),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text('Already have an account?'),
+                    Text(
+                      'Already have an account?',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: tokens.inkMuted,
+                      ),
+                    ),
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text('Log in'),

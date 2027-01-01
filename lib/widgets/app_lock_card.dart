@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/app_lock_provider.dart';
+import '../theme/app_tokens.dart';
 import '../utils/lock_timeout.dart';
+import 'app_card.dart';
 
-/// Security card on the Profile tab.
+/// Security page card: app lock switch and lock-after options.
 class AppLockCard extends StatelessWidget {
   const AppLockCard({super.key});
 
@@ -43,38 +45,46 @@ class AppLockCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLockProvider lock = context.watch<AppLockProvider>();
+    final AppTokens tokens = context.tokens;
     final TextTheme textTheme = Theme.of(context).textTheme;
-    final Color subtitleColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
-    return Card(
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 8),
           SwitchListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            title: const Text('App lock'),
-            subtitle: const Text(
-              'Ask for fingerprint, face or phone PIN when opening HabitFlow.',
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 4,
+            ),
+            title: Text('App lock', style: textTheme.titleMedium),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                'Ask for fingerprint, face or phone PIN when opening HabitFlow.',
+                style: textTheme.bodyMedium?.copyWith(color: tokens.inkMuted),
+              ),
             ),
             value: lock.enabled,
             onChanged: lock.isAuthenticating
                 ? null
                 : (value) => _toggle(context, value),
           ),
-          if (lock.enabled)
+          if (lock.enabled) ...[
+            const Divider(height: 1),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
                     'Lock after',
                     style: textTheme.labelLarge?.copyWith(
-                      color: subtitleColor,
+                      color: tokens.inkMuted,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   SegmentedButton<LockTimeout>(
                     segments: <ButtonSegment<LockTimeout>>[
                       for (final LockTimeout option in LockTimeout.values)
@@ -91,16 +101,16 @@ class AppLockCard extends StatelessWidget {
                       _changeTimeout(context, selection.first);
                     },
                   ),
-                  const SizedBox(height: 12),
                 ],
               ),
             ),
+          ],
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Text(
               'Protects the app screens on this phone. '
               'It does not encrypt your data.',
-              style: textTheme.bodySmall?.copyWith(color: subtitleColor),
+              style: textTheme.bodySmall?.copyWith(color: tokens.inkMuted),
             ),
           ),
         ],

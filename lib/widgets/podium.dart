@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../models/circle_member.dart';
-import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
 import '../utils/leaderboard.dart';
+import 'user_avatar.dart';
 
-/// The top three members on a small podium.
+/// The top three members on a calm pedestal, ordered second, first, third.
 class Podium extends StatelessWidget {
   const Podium({super.key, required this.top, required this.myUid});
 
@@ -18,7 +20,6 @@ class Podium extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    // Visual order: second, first, third. With one entry only that is shown.
     final List<RankedMember> ordered = <RankedMember>[];
     if (top.length > 1) {
       ordered.add(top[1]);
@@ -28,16 +29,25 @@ class Podium extends StatelessWidget {
       ordered.add(top[2]);
     }
 
+    if (ordered.length == 1) {
+      final RankedMember only = ordered.first;
+      return Center(
+        child: SizedBox(
+          width: 128,
+          child: _PodiumColumn(
+            entry: only,
+            isMe: only.member.uid == myUid,
+          ),
+        ),
+      );
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         for (final RankedMember entry in ordered)
           Expanded(
-            child: _PodiumColumn(
-              entry: entry,
-              isMe: entry.member.uid == myUid,
-            ),
+            child: _PodiumColumn(entry: entry, isMe: entry.member.uid == myUid),
           ),
       ],
     );
@@ -52,45 +62,25 @@ class _PodiumColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ThemeData theme = Theme.of(context);
-    final TextTheme textTheme = theme.textTheme;
+    final AppTokens tokens = context.tokens;
+    final TextTheme textTheme = Theme.of(context).textTheme;
     final CircleMember member = entry.member;
 
     // Ranks come from Leaderboard.rank, so tied members get equal heights.
     final int rank = entry.rank;
-    final double pedestalHeight = rank == 1 ? 110 : (rank == 2 ? 86 : 64);
+    final double pedestalHeight = rank == 1 ? 96 : (rank == 2 ? 72 : 56);
     final Color pedestalColor = rank == 1
-        ? AppColors.warning
-        : theme.colorScheme.primary.withValues(alpha: 0.2);
+        ? tokens.warning.withValues(alpha: 0.22)
+        : tokens.surfaceMuted;
     final bool reducedMotion = MediaQuery.disableAnimationsOf(context);
+    final double avatarSize = rank == 1 ? 56 : 44;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (rank == 1)
-            const Icon(
-              Icons.workspace_premium_rounded,
-              color: AppColors.warning,
-              size: 22,
-            )
-          else
-            const SizedBox(height: 22),
-          const SizedBox(height: 4),
-          CircleAvatar(
-            radius: rank == 1 ? 30 : 24,
-            backgroundColor: AppColors.primary,
-            child: Text(
-              member.displayName.isEmpty
-                  ? '?'
-                  : member.displayName[0].toUpperCase(),
-              style: textTheme.titleMedium?.copyWith(
-                color: theme.colorScheme.onPrimary,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
+          UserAvatar(name: member.displayName, size: avatarSize),
           const SizedBox(height: 6),
           Text(
             member.displayName,
@@ -98,33 +88,50 @@ class _PodiumColumn extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: textTheme.labelLarge?.copyWith(
-              fontWeight: isMe ? FontWeight.bold : FontWeight.normal,
+              fontWeight: isMe ? FontWeight.w700 : FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 2),
+          if (isMe) ...[
+            const SizedBox(height: 3),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+              decoration: BoxDecoration(
+                color: tokens.primarySoft,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'You',
+                style: textTheme.labelSmall?.copyWith(
+                  color: tokens.onPrimarySoft,
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 3),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 Icons.local_fire_department_rounded,
                 size: 14,
-                color: AppColors.categoryColor('Fitness'),
+                color: tokens.streak,
               ),
               const SizedBox(width: 2),
               Text(
                 '${member.topStreak}',
-                style: textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
+                style: textTheme.labelSmall?.copyWith(
+                  color: tokens.ink,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           TweenAnimationBuilder<double>(
             tween: Tween<double>(begin: 0, end: pedestalHeight),
             duration: reducedMotion
                 ? Duration.zero
-                : const Duration(milliseconds: 500),
+                : const Duration(milliseconds: 300),
             curve: Curves.easeOutCubic,
             builder: (context, value, child) {
               return Container(
@@ -140,8 +147,9 @@ class _PodiumColumn extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Text(
                   '$rank',
-                  style: textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
+                  style: AppTheme.tabular(
+                    textTheme.headlineMedium?.copyWith(color: tokens.ink) ??
+                        const TextStyle(),
                   ),
                 ),
               );
