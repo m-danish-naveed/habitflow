@@ -2,11 +2,7 @@
 
 A cloud-based habit tracker built with Flutter and Firebase for a university Mobile Application Development project.
 
-## Team members
 
-- M Danish Naveed (SP-23921)
-- M Abdullah Bandesha (SP-23898)
-- Atiq-ur-Rehman (SP-23895)
 
 ## Tech stack
 
