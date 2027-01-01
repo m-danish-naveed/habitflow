@@ -1,166 +1,220 @@
 # HabitFlow
 
-A cloud-based habit tracker built with Flutter and Firebase for a university Mobile Application Development project.
+HabitFlow is a cloud-based habit tracker for Android built with Flutter and Firebase. It helps users build consistent routines through daily tracking, streaks, reminders, progress insights, and private accountability circles with group chat.
 
+## Features
 
+- **Authentication:** email and password registration, login, logout, password reset, and first-launch onboarding.
+- **Habit management:** create, edit, and delete habits with a category, description, weekly schedule, and optional reminder time.
+- **Daily tracking:** tick habits for the day, calculate streaks, and celebrate streak milestones.
+- **Progress:** weekly completion chart, weekly summary, and ranked streak overview.
+- **Reminders:** local notifications scheduled per habit and weekday.
+- **Circles:** join private groups with a 6-character code, track a shared leaderboard, and manage members.
+- **Group chat:** one chat per circle with unread indicators, optimistic sending, and offline queueing.
+- **Offline support:** local Firestore cache, queued writes, and an offline banner.
+- **App lock:** optional fingerprint, face, or device PIN lock with configurable timeout.
+- **Themes:** warm editorial light and dark themes with system mode support.
 
 ## Tech stack
 
-- Flutter
-- Dart
-- Firebase Authentication
-- Cloud Firestore
-- Provider
+- **Framework:** Flutter and Dart
+- **Backend:** Firebase Authentication and Cloud Firestore (Spark plan compatible)
+- **State management:** Provider
+- **Local storage and device features:** `shared_preferences`, `flutter_local_notifications`, `timezone`, `flutter_timezone`, `connectivity_plus`, `local_auth`
+- **UI and charts:** `google_fonts`, `fl_chart`, `confetti`, `intl`
+
+## Architecture
+
+The app follows a layered structure:
+
+- `screens/` contain full pages and talk only to providers.
+- `providers/` hold `ChangeNotifier` state and call services.
+- `services/` are the only layer that talks to Firebase or device storage.
+- `models/` contain plain Dart data classes with `toMap` and `fromMap`.
+- `theme/`, `widgets/`, and `utils/` hold shared styling, reusable UI components, and pure helper logic.
 
 ## Project structure
 
 ```
 lib/
-├── main.dart              # Entry point: Firebase init, providers, theme, first screen
-├── firebase_options.dart  # Generated Firebase config (safe to commit)
-├── models/                # Plain Dart classes with toMap / fromMap
-├── providers/             # ChangeNotifier state; screens listen here, services are called here
+├── main.dart
+├── models/
+├── providers/
 ├── screens/
-│   ├── auth/              # Login, register, forgot password, AuthGate
-│   ├── home/              # Home screen (placeholder dashboard for now)
-│   └── onboarding/        # First-launch intro pages
-├── services/              # The only layer that talks to Firebase and local storage
-├── theme/                 # App colors and Material 3 light/dark themes
-├── utils/                 # Pure helpers such as form validators
-└── widgets/               # Reusable UI pieces (text field, primary button)
+│   ├── auth/
+│   ├── circles/
+│   ├── habits/
+│   ├── home/
+│   ├── onboarding/
+│   ├── profile/
+│   └── progress/
+├── services/
+├── theme/
+├── utils/
+└── widgets/
+test/                # Unit and widget tests
+android/             # Android platform project
+firestore.rules      # Firestore security rules
+DESIGN.md            # Design system reference
 ```
-
-## Features
-
-- [x] Email register / login / logout
-- [x] Password reset
-- [x] First-launch onboarding
-- [x] Light theme toggle with system following
-- [x] Profile editing
-- [x] Habits CRUD
-- [x] Validated Firestore security rules
-- [x] Daily tracking and streaks
-- [x] Streak celebration and card animations
-- [x] Weekly chart
-- [x] Reminders
-- [ ] Settings
-- [x] Circles and leaderboard
-- [x] Group chat
-- [x] Offline banner
-- [x] Biometric app lock
-- [ ] Heatmap
-
-## Firestore data model
-
-```
-users/{uid}
-  displayName  string (2-50 characters)
-  email        string
-  createdAt    server timestamp
-
-users/{uid}/habits/{habitId}
-  title          string (1-50 characters)
-  category       'Study' | 'Health' | 'Fitness' | 'Personal'
-  description    string (0-200 characters)
-  scheduledDays  list of numbers 1-7 (1 = Monday, 7 = Sunday)
-  reminderTime   string 'HH:mm' or null
-  isActive       boolean
-  createdAt      server timestamp
-```
-
-`firestore.rules` in this repo is the source of truth for these rules. After every change, paste it into Firebase Console → Firestore Database → Rules and publish.
-
-## Streak rules
-
-- Only scheduled days count towards a streak; unscheduled days are skipped.
-- Today never breaks a streak until the day is over.
-- Completions live at `users/{uid}/habits/{habitId}/completions/{yyyy-MM-dd}`.
-- Only the last 90 days of completions are loaded, so streaks longer than 90 days display as about 90.
-
-## Progress rules
-
-- A habit counts for a day when it is active, scheduled that day, and the day is on or after the habit's creation date.
-- Future days are excluded from totals.
-- The current week counts today so far.
-- The chart adds no Firestore reads: it reuses the live completion listeners from Phase 3.
-
-## Reminders
-
-- Reminders are local notifications scheduled on the phone; no server is involved.
-- Each scheduled weekday gets one weekly repeating notification.
-- The schedule is derived from the habit list, so adding, editing or deleting a habit (and logging out) keeps it in sync.
-- Notification ids are stable across app runs.
-- Scheduling is inexact, so a reminder can arrive a few minutes late.
-- Known limitations: a reminder still fires if the habit was already ticked, and some phone brands need autostart plus unrestricted battery for HabitFlow.
-
-## Settings
-
-- The theme choice (System, Light) is stored on the phone with shared_preferences and loaded before the first frame.
-- The display name is edited in Firestore (`users/{uid}`) and shown live through a stream.
-
-## Animations
-
-- A confetti burst and a message celebrate streak milestones at 3, 7, 14, 30, 60 and 90 days (the list ends at 90 because only 90 days are loaded).
-- Habit cards fade and slide in with a short staggered entrance.
-- The streak number animates when it changes.
-- All animations are switched off when the phone's reduced-motion setting is on.
-
-## Circles
-
-- Private circles are joined with a 6-character code.
-- Data lives at `circles/{code}` and `circles/{code}/members/{uid}`.
-- Only the name, top streak, best streak, weekly percent and stats date are shared.
-- Members update their own numbers automatically from their phone, so joining or leaving needs no server.
-- Ranking is by top streak, then weekly percent, then name; members equal on both streak and percent share a rank.
-- Limits: 20 members per circle and 5 circles per user.
-- The owner can remove members. Removed members are added to the circle's `bannedIds`, so they cannot rejoin with the same code.
-- The join code is still the only way in, so share it only with people you trust.
-- Limitation: streaks are self-reported. Verifying them would need Cloud Functions on the paid plan.
-
-## Chat
-
-- One chat per circle at `circles/{code}/messages`.
-- Members only, enforced by the security rules on every request.
-- Text only, 1 to 500 characters.
-- Messages cannot be edited; senders can delete their own and the owner can delete any.
-- Only the newest 50 messages are loaded.
-- Unread dots use one document per circle plus a per-device "last seen" marker.
-- Works offline: messages queue and show a clock until the server confirms.
-- Limitations: no push notifications for new messages on the free plan, no spam limit, and messages are not end-to-end encrypted (project admins can read them in the console).
-
-## Offline behavior
-
-- Firestore keeps a local copy and queues writes.
-- Ticking habits, sending chat messages and adding or editing habits work offline and sync later. A habit save waits up to 3 seconds for the server, then reports that it was saved on the phone.
-- Deleting a habit, all circle actions (create, join, leave, delete, remove member) and changing the name need the internet.
-- The banner appears after 2 seconds offline.
-- Limitation: connectivity_plus reports the network type, not whether the internet really works.
-
-## App lock
-
-- Optional lock (off by default) using the phone's fingerprint, face or PIN through local_auth.
-- The setting is stored on this device.
-- Choices: Immediately, 1 minute (default) and 5 minutes.
-- It locks on cold start and when returning after the chosen time.
-- Turning it on or off requires an unlock.
-- It turns itself off if the phone's screen lock is removed, so the user can never be locked out.
-- Limitations: it protects the app screens, not the data, and it does not hide the app preview in the recent apps screen.
 
 ## Getting started
 
-1. Install Flutter and the Android tooling: <https://docs.flutter.dev/get-started/install>
-2. Clone the repo and open the `habitflow` folder.
-3. Run `flutter pub get`.
-4. Run `firebase login` only if you need to change the Firebase project and re-run `flutterfire configure`.
-5. Connect an Android phone with USB debugging enabled.
-6. Run `flutter run`.
+### Prerequisites
 
-`lib/firebase_options.dart` and `android/app/google-services.json` are already in the repo, so teammates do **not** need to run `flutterfire configure` to run the app.
+- Flutter SDK with Dart `^3.13.3`
+- Android Studio and the Android SDK
+- An Android device or emulator
+- A Firebase project (the free Spark plan is sufficient)
 
-## Git workflow
+### 1. Clone the repository
 
-- Each phase lives on its own branch named `phase-N-name` (for example `phase-1-auth`).
-- Never commit directly to `main`.
-- Commit messages use `type(scope): short description`, where type is one of `feat`, `fix`, `chore`, `refactor`, `test` or `docs`.
-- Merge each phase into `main` through a pull request.
-- Tag a finished phase with `git tag phase-N-done`.
+```bash
+git clone https://github.com/m-danish-naveed/habitflow.git
+cd habitflow
+```
+
+### 2. Configure Firebase locally
+
+Firebase configuration files are intentionally excluded from version control. Each developer generates their own local copies.
+
+1. Create a Firebase project and register an Android app with the package name `com.habitflow.habitflow`.
+2. Enable the **Email/Password** sign-in provider in Firebase Authentication.
+3. Create a Cloud Firestore database.
+4. Install the FlutterFire CLI and generate the local configuration from the repository root:
+
+```bash
+dart pub global activate flutterfire_cli
+flutterfire configure
+```
+
+Select the Android app when prompted. This generates `lib/firebase_options.dart`, `android/app/google-services.json`, and `firebase.json`, all of which are ignored by Git.
+
+5. Publish the security rules from `firestore.rules`. In the Firebase Console, open **Firestore Database → Rules**, paste the contents of `firestore.rules`, and publish.
+
+### 3. Install dependencies and run
+
+```bash
+flutter pub get
+flutter run
+```
+
+Connect an Android device with USB debugging enabled, or start an emulator, before running the app.
+
+### Tests
+
+```bash
+flutter analyze
+flutter test
+```
+
+## Firestore data model
+
+```text
+users/{uid}
+  displayName      string (2-50 characters)
+  email            string
+  createdAt        server timestamp
+
+users/{uid}/habits/{habitId}
+  title            string (1-50 characters)
+  category         'Study' | 'Health' | 'Fitness' | 'Personal'
+  description      string (0-200 characters)
+  scheduledDays    list of integers 1-7 (1 = Monday, 7 = Sunday)
+  reminderTime     string 'HH:mm' or null
+  isActive         boolean
+  createdAt        server timestamp
+
+users/{uid}/habits/{habitId}/completions/{yyyy-MM-dd}
+  completionDate   string matching the document ID
+  isCompleted      true
+  createdAt        server timestamp
+
+circles/{circleId}
+  name             string (2-30 characters)
+  ownerId          user ID
+  memberIds        list of user IDs (maximum 20)
+  bannedIds        list of user IDs removed by the owner
+  createdAt        server timestamp
+
+circles/{circleId}/members/{uid}
+  displayName      string (2-50 characters)
+  topStreak        integer (0-365)
+  bestStreak       integer (0-365)
+  weeklyPercent    integer (0-100)
+  statsDate        string 'yyyy-MM-dd'
+  joinedAt         server timestamp
+  updatedAt        server timestamp
+
+circles/{circleId}/messages/{messageId}
+  senderId         user ID
+  senderName       string (2-50 characters)
+  text             string (1-500 characters)
+  createdAt        server timestamp
+```
+
+`firestore.rules` is the source of truth for validation and access control. The rules restrict user data to its owner, validate document fields, and allow circle data only for current members. A circle's join code is also its document ID and uses 6 characters from a set that excludes `I`, `L`, `O`, `0`, and `1`.
+
+## Behavior notes
+
+### Streaks and progress
+
+- Only scheduled days count toward a streak; unscheduled days are skipped.
+- Today never breaks a streak until the day is over.
+- Only the last 90 days of completions are loaded, so streaks longer than 90 days display as approximately 90.
+- Progress counts a habit for a day when it is active, scheduled for that day, and created on or before that day.
+- Future days are excluded from totals, and the current week counts up to today.
+- The progress chart reuses the live completion listeners, so it adds no extra Firestore reads.
+
+### Reminders
+
+- Reminders are local notifications scheduled on the device; no server is involved.
+- Each scheduled weekday gets one weekly repeating notification.
+- The schedule is derived from the habit list and stays in sync after adding, editing, or deleting a habit and after logging out.
+- Notification IDs are stable across app runs.
+- Scheduling is inexact, so a reminder can arrive a few minutes late.
+
+### Circles and chat
+
+- Circles are joined with a 6-character code and hold up to 20 members; each user can belong to up to 5 circles.
+- Members share only their display name, top streak, best streak, weekly percent, and stats date.
+- Members update their own statistics from their device, so joining or leaving requires no server-side function.
+- Ranking is by top streak, then weekly percent, then name; members tied on both streak and percent share a rank.
+- The owner can remove members. Removed members are added to `bannedIds` and cannot rejoin with the same code.
+- Chat messages are text only (1-500 characters), cannot be edited, and only the newest 50 messages are loaded.
+- Senders can delete their own messages, and the circle owner can delete any message.
+- Unread indicators use a per-device "last seen" marker.
+- Messages sent offline are queued and show a pending clock until the server confirms them.
+
+### Offline support and app lock
+
+- Firestore keeps a local copy and queues writes. Ticking habits, sending messages, and adding or editing habits work offline and sync later.
+- Deleting a habit, all circle actions (create, join, leave, delete, remove member), and changing the display name require an internet connection.
+- The offline banner appears after 2 seconds without connectivity.
+- The app lock is optional and off by default. It uses the device's fingerprint, face, or PIN through `local_auth`.
+- The lock timeout can be set to Immediately, 1 minute (default), or 5 minutes. Turning the lock on or off requires an unlock.
+- The lock disables itself if the device screen lock is removed, preventing lockout.
+
+## Security and privacy
+
+- Firebase configuration files and signing secrets are kept out of version control via `.gitignore`.
+- Access control and data validation are enforced in `firestore.rules`, not in client code alone.
+- No service-account keys, passwords, or private keys are stored in the repository.
+- Chat messages are stored in Cloud Firestore and are not end-to-end encrypted; project administrators can read them in the Firebase Console.
+
+## Known limitations
+
+- Reminder scheduling is inexact and a reminder may still fire for a habit that is already ticked.
+- Some Android manufacturers require enabling autostart and unrestricted battery access for reminders to work reliably.
+- Streaks shared in circles are self-reported; server-side verification would require Cloud Functions.
+- Group chat has no push notifications on the free Spark plan, no spam rate limiting, and no end-to-end encryption.
+- Offline detection checks the network connection type rather than verifying internet reachability.
+- The app lock protects the app screens, not the underlying data, and does not hide the app preview in the recent-apps view.
+- Completion history is limited to the last 90 days, and the app currently targets Android only.
+
+## Contributing
+
+1. Create a branch for your change.
+2. Follow the existing code style and run `flutter analyze` and `flutter test` before committing.
+3. Use commit messages in the form `type(scope): short description`, where `type` is one of `feat`, `fix`, `chore`, `refactor`, `test`, or `docs`.
+4. Open a pull request against `master`.
